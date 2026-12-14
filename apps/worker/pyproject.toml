@@ -9,7 +9,7 @@ description = "Ledgera izole asenkron belge işleme worker servisi"
 requires-python = ">=3.11"
 dependencies = [
     "celery==5.4.0",
-    "pydantic==2.11.2",
+    "pydantic==2.14.4",
 ]
 
 [project.optional-dependencies]
