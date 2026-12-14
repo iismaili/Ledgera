@@ -1,0 +1,37 @@
+{
+  "description": "Sentetik CSV/Excel formul enjeksiyonu test vektorleri",
+  "vectors": [
+    {
+      "raw": "=CMD|' /C calc'!A0",
+      "expectedPrefixEscaped": true
+    },
+    {
+      "raw": "+SUM(A1:A2)",
+      "expectedPrefixEscaped": true
+    },
+    {
+      "raw": "-1+1",
+      "expectedPrefixEscaped": true
+    },
+    {
+      "raw": "@SUM(1+1)",
+      "expectedPrefixEscaped": true
+    },
+    {
+      "raw": "\t=1+1",
+      "expectedPrefixEscaped": true
+    },
+    {
+      "raw": "\r\n=1+1",
+      "expectedPrefixEscaped": true
+    },
+    {
+      "raw": "0012345678",
+      "note": "Bastaki sifir korunmali"
+    },
+    {
+      "raw": "ŞİRKET ÜNVANI ÇĞİÖŞÜ",
+      "note": "Turkce UTF-8 korunmali"
+    }
+  ]
+}

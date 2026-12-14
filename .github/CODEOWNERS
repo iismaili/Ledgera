@@ -1,0 +1,13 @@
+# Ledgera Code Owners
+# Tüm değişikliklerde en az bir sorumlu gözden geçirmesi zorunludur.
+* @iismaili
+
+# Kritik güvenlik, kimlik, para, dışa aktarma ve altyapı alanları
+/packages/money/ @iismaili
+/packages/config/ @iismaili
+/packages/contracts/ @iismaili
+/packages/logger/ @iismaili
+/apps/api/prisma/ @iismaili
+/apps/worker/ @iismaili
+/.github/ @iismaili
+/docker-compose*.yml @iismaili

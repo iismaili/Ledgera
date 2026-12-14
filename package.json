@@ -1,0 +1,37 @@
+{
+  "name": "ledgera",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=20.18.0 <23.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:contract": "pnpm --filter @ledgera/api test:contract",
+    "build": "pnpm -r --if-present build",
+    "openapi:generate": "pnpm --filter @ledgera/api openapi:generate",
+    "openapi:check": "pnpm --filter @ledgera/api openapi:check",
+    "budget:check": "node tools/check_bundle_budget.mjs",
+    "smoke:latency": "node tools/api_latency_smoke.mjs",
+    "fixtures:generate": "python3 -I tools/generate_synthetic_fixtures.py",
+    "check:antigravity": "python3 -I tools/check_antigravity_config.py .",
+    "db:generate": "pnpm --filter @ledgera/api db:generate",
+    "db:migrate:dev": "pnpm --filter @ledgera/api db:migrate:dev",
+    "db:migrate:deploy": "pnpm --filter @ledgera/api db:migrate:deploy",
+    "db:seed": "pnpm --filter @ledgera/api db:seed"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.24.0",
+    "eslint": "9.24.0",
+    "prettier": "3.5.3",
+    "typescript": "5.8.3",
+    "typescript-eslint": "8.29.1",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "syntheticOnly": true,
+  "files": {
+    "images/synthetic_receipt_sample.png": {
+      "bytes": 103,
+      "sha256": "49532f07dc3d92a4bf77d3214e4aa7bc86d1cc3952560f182d75f316eb7ffc68"
+    },
+    "negative/corrupted_document.pdf": {
+      "bytes": 45,
+      "sha256": "aca8df2ac96f0a2c048f4ae525205b7cc96c08abb8b9c01954844cc7a1e1f448"
+    },
+    "negative/csv_injection_vectors.json": {
+      "bytes": 726,
+      "sha256": "f324c894bf8303e0512e91e5c2999e5c0a9c2d4e27b4464059041793ee0d35a0"
+    },
+    "negative/fake_extension_xml_magic.xml": {
+      "bytes": 26,
+      "sha256": "de3a5996d5c32812e90f1559c700953e092b62fd57573209331e7969538dee4b"
+    },
+    "negative/xxe_payload.xml": {
+      "bytes": 216,
+      "sha256": "169ca9ee72052d95447329da13a0d92f96a114224f45eeea010eee18199335d3"
+    },
+    "pdf/synthetic_invoice_valid.pdf": {
+      "bytes": 623,
+      "sha256": "5dd6764e3429aa158c6c35915d96c5c2a7d3b1412d692f01aacf1bc0453768f5"
+    },
+    "ubl/despatch_advice_no_entry.xml": {
+      "bytes": 776,
+      "sha256": "5e4405231c2d5553f64230eec6c083625f0552603e897118210a6394fc2df285"
+    },
+    "ubl/sales_invoice_valid.xml": {
+      "bytes": 2449,
+      "sha256": "6b748144a64944da77e64b47d1c0822a7719cc161d4aaa506016daa69cff576a"
+    }
+  }
+}

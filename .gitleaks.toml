@@ -1,0 +1,15 @@
+title = "Ledgera Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow clearly marked placeholder values in .env.example and synthetic fixtures"
+paths = [
+  '''^\.env\.example$''',
+  '''^fixtures/synthetic/.*''',
+  '''^pnpm-lock\.yaml$''',
+]
+regexes = [
+  '''replace-with-local-[a-z0-9-]+''',
+]

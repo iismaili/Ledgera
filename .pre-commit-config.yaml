@@ -1,0 +1,18 @@
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.2
+    hooks:
+      - id: gitleaks
+        args: ['--config=.gitleaks.toml', '--redact']
+  - repo: local
+    hooks:
+      - id: check-antigravity-config
+        name: Antigravity config validation (optional)
+        entry: bash -c 'if [ -f tools/check_antigravity_config.py ] && [ -f AGENTS.md ]; then python3 -I tools/check_antigravity_config.py .; fi'
+        language: system
+        pass_filenames: false
+      - id: block-real-documents
+        name: Block .env or real document artifacts
+        entry: bash -c 'git diff --cached --name-only | grep -E "(^|/)(\.env(\..+)?$|real-documents/|musteri-belgeleri/|\.(pem|key|p12|pfx|bak|dump)$)" | grep -v "^\.env\.example$" && exit 1 || exit 0'
+        language: system
+        pass_filenames: false

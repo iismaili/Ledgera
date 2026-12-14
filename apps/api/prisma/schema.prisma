@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  OFFBOARDING
+}
+
+enum CompanyStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model Tenant {
+  id                  String       @id @default(uuid()) @db.Uuid
+  slug                String       @unique @db.VarChar(64)
+  name                String       @db.VarChar(160)
+  status              TenantStatus @default(ACTIVE)
+  dataResidencyRegion String       @default("tr-istanbul") @map("data_residency_region") @db.VarChar(32)
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  companies        Company[]
+  auditLogs        AuditLog[]
+  jobIdempotencies JobIdempotency[]
+
+  @@map("tenants")
+}
+
+model Company {
+  id                  String        @id @default(uuid()) @db.Uuid
+  tenantId            String        @map("tenant_id") @db.Uuid
+  code                String        @db.VarChar(32)
+  legalName           String        @map("legal_name") @db.VarChar(200)
+  taxNumber           String        @map("tax_number") @db.VarChar(11)
+  defaultCurrency     String        @default("TRY") @map("default_currency") @db.Char(3)
+  approvalThreshold   Decimal       @default(0.00) @map("approval_threshold") @db.Decimal(18, 2)
+  status              CompanyStatus @default(ACTIVE)
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, taxNumber])
+  @@index([tenantId])
+  @@map("companies")
+}
+
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  companyId     String?  @map("company_id") @db.Uuid
+  actorUserId   String?  @map("actor_user_id") @db.Uuid
+  action        String   @db.VarChar(96)
+  resourceType  String   @map("resource_type") @db.VarChar(64)
+  resourceId    String?  @map("resource_id") @db.VarChar(128)
+  correlationId String   @map("correlation_id") @db.VarChar(128)
+  metadataJson  Json     @default("{}") @map("metadata_json")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt])
+  @@index([correlationId])
+  @@map("audit_logs")
+}
+
+model JobIdempotency {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(256)
+  eventType      String   @map("event_type") @db.VarChar(96)
+  status         String   @db.VarChar(32)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, createdAt])
+  @@map("job_idempotencies")
+}

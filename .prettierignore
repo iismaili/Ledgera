@@ -1,0 +1,10 @@
+node_modules
+dist
+build
+.next
+coverage
+pnpm-lock.yaml
+fixtures/synthetic/generated
+*.md
+apps/api/openapi.json
+apps/api/openapi.generated.json

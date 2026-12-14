@@ -1,0 +1,41 @@
+# Gizli bilgiler
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials*.json
+
+# Gerçek belgeler ve müşteri verisi (depoya ve ajan çalışma alanına konmaz; yalnızca sentetik fixture kullanılır)
+real-documents/
+musteri-belgeleri/
+*.bak
+*.dump
+*.sql.gz
+
+# Üretilen çıktılar
+node_modules/
+dist/
+build/
+.next/
+apps/web/next-env.d.ts
+out/
+coverage/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+export-output/
+tmp/
+.lighthouseci/
+*.tsbuildinfo
+
+# Yerel araç ayarları
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

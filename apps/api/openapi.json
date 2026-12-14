@@ -1,0 +1,279 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/health/live": {
+      "get": {
+        "operationId": "HealthController_getLiveness",
+        "parameters": [
+          {
+            "name": "x-correlation-id",
+            "in": "header",
+            "description": "İstek korelasyon kimliği (yoksa sunucu UUID üretir).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivenessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "API süreç canlılık kontrolü (liveness)",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "operationId": "HealthController_getReadiness",
+        "parameters": [
+          {
+            "name": "x-correlation-id",
+            "in": "header",
+            "description": "İstek korelasyon kimliği (yoksa sunucu UUID üretir).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "API bağımlılık hazırlık kontrolü (readiness)",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Ledgera API",
+    "description": "Çok kiracılı akıllı muhasebe ve belge işleme otomasyonu REST API sözleşmesi (/api/v1).",
+    "version": "0.1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "v1 API kökü"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "LivenessResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok",
+            "enum": [
+              "ok"
+            ]
+          },
+          "service": {
+            "type": "string",
+            "example": "ledgera-api"
+          },
+          "version": {
+            "type": "string",
+            "example": "0.1.0"
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-12-14T12:00:00.000Z"
+          },
+          "correlationId": {
+            "type": "string",
+            "example": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "required": [
+          "status",
+          "service",
+          "version",
+          "timestamp",
+          "correlationId"
+        ]
+      },
+      "ReadinessChecksDto": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "skipped"
+            ],
+            "example": "up"
+          },
+          "redis": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "skipped"
+            ],
+            "example": "up"
+          },
+          "queue": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "skipped"
+            ],
+            "example": "up"
+          }
+        },
+        "required": [
+          "database",
+          "redis",
+          "queue"
+        ]
+      },
+      "ReadinessResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "degraded"
+            ],
+            "example": "ready"
+          },
+          "service": {
+            "type": "string",
+            "example": "ledgera-api"
+          },
+          "version": {
+            "type": "string",
+            "example": "0.1.0"
+          },
+          "checks": {
+            "$ref": "#/components/schemas/ReadinessChecksDto"
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-12-14T12:00:00.000Z"
+          },
+          "correlationId": {
+            "type": "string",
+            "example": "11111111-1111-4111-8111-111111111111"
+          }
+        },
+        "required": [
+          "status",
+          "service",
+          "version",
+          "checks",
+          "timestamp",
+          "correlationId"
+        ]
+      },
+      "ApiErrorDetailDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "example": "limit"
+          },
+          "reason": {
+            "type": "string",
+            "example": "limit en fazla 100 olabilir."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ApiErrorBodyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "VALIDATION_ERROR"
+          },
+          "message": {
+            "type": "string",
+            "example": "İstek doğrulaması başarısız oldu."
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiErrorDetailDto"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ]
+      },
+      "ApiErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 400
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiErrorBodyDto"
+          },
+          "correlationId": {
+            "type": "string",
+            "example": "11111111-1111-4111-8111-111111111111"
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-12-14T12:00:00.000Z"
+          },
+          "path": {
+            "type": "string",
+            "example": "/api/v1/health/live"
+          }
+        },
+        "required": [
+          "statusCode",
+          "error",
+          "correlationId",
+          "timestamp",
+          "path"
+        ]
+      }
+    }
+  }
+}
