@@ -52,7 +52,7 @@ jobs:
     runs-on: ubuntu-24.04
     if: inputs.action == 'deploy'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup pnpm & Node.js
         uses: pnpm/action-setup@v4
@@ -88,7 +88,7 @@ jobs:
       web_digest: ${{ steps.build_web.outputs.digest }}
       worker_digest: ${{ steps.build_worker.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -157,7 +157,7 @@ jobs:
     environment:
       name: ${{ inputs.target_environment }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Verify Cosign signatures before deploy
         uses: sigstore/cosign-installer@v3.8.0
@@ -189,7 +189,7 @@ jobs:
     environment:
       name: ${{ inputs.target_environment }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Validate rollback digests & execute rollback
         env:
