@@ -1,0 +1,73 @@
+:root {
+  color-scheme: light;
+
+  /* Renkler (WCAG 2.2 AA >= 4.5:1 metin, >= 3:1 UI) */
+  --color-bg: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #eef2f6;
+  --color-surface-hover: #e2e8f0;
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+  --color-border: #cbd5e1;
+  --color-border-strong: #64748b;
+
+  --color-primary: #0f5c57;
+  --color-primary-hover: #0b4642;
+  --color-primary-fg: #ffffff;
+  --color-primary-soft: #e6f4f1;
+
+  --color-focus-ring: #0b57d0;
+
+  --color-success-fg: #14532d;
+  --color-success-bg: #dcfce7;
+  --color-success-border: #86efac;
+
+  --color-warning-fg: #713f12;
+  --color-warning-bg: #fef3c7;
+  --color-warning-border: #fcd34d;
+
+  --color-danger-fg: #7f1d1d;
+  --color-danger-bg: #fee2e2;
+  --color-danger-border: #fca5a5;
+
+  --color-info-fg: #1e3a8a;
+  --color-info-bg: #dbeafe;
+  --color-info-border: #93c5fd;
+
+  --color-neutral-fg: #334155;
+  --color-neutral-bg: #e2e8f0;
+  --color-neutral-border: #cbd5e1;
+
+  /* Tipografi */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.625rem;
+
+  /* Boşluk ölçeği */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Köşe ve gölge */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-md: 0 6px 18px rgb(15 23 42 / 0.1);
+
+  /* Z-index katmanları */
+  --z-sticky: 10;
+  --z-header: 20;
+}

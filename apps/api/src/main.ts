@@ -11,9 +11,23 @@ async function bootstrap(): Promise<void> {
     level: config.LOG_LEVEL,
   });
 
+  const isProdLike = config.APP_ENV === 'production' || config.APP_ENV === 'staging';
   const app = await createApiApp({
     corsAllowedOrigins: config.CORS_ALLOWED_ORIGINS,
     logger,
+    enableHsts: isProdLike,
+    authConfig: {
+      secureCookies: isProdLike,
+      idleTtlSeconds: config.SESSION_IDLE_TTL_SECONDS,
+      absoluteTtlSeconds: config.SESSION_ABSOLUTE_TTL_SECONDS,
+      enforceMfaForPrivilegedRoles: config.APP_ENV === 'production',
+    },
+    operationsConfig: {
+      dataResidencyRegion: config.DATA_RESIDENCY_REGION,
+      metricsAuthToken: config.METRICS_AUTH_TOKEN,
+      quarantineRetentionDays: config.RETENTION_QUARANTINE_DAYS,
+      aiBudgetAlertThresholdPct: config.AI_BUDGET_ALERT_THRESHOLD_PERCENT,
+    },
   });
 
   if (config.APP_ENV === 'development') {

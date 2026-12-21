@@ -31,6 +31,9 @@ export class GlobalHttpExceptionFilter implements ExceptionFilter {
         if (typeof record.code === 'string') {
           code = record.code;
         }
+        if (typeof record.retryAfterSeconds === 'number' && record.retryAfterSeconds > 0) {
+          response.setHeader('Retry-After', String(Math.ceil(record.retryAfterSeconds)));
+        }
         if (typeof record.message === 'string') {
           message = record.message;
         } else if (Array.isArray(record.message)) {

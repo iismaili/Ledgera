@@ -8,3 +8,4 @@ fixtures/synthetic/generated
 *.md
 apps/api/openapi.json
 apps/api/openapi.generated.json
+docs/security/*.cdx.json

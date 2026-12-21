@@ -1,0 +1,13 @@
+# OWASP ZAP Baseline Kuralları — Ledgera (FAZ-13)
+# Biçim: <rule_id>\t<IGNORE|WARN|FAIL>\t<açıklama>
+10020	FAIL	Anti-Clickjacking Header (X-Frame-Options / frame-ancestors)
+10021	FAIL	X-Content-Type-Options Header Missing
+10035	WARN	Strict-Transport-Security Header (yerel HTTP önizlemede WARN, staging HTTPS'de zorunlu)
+10038	FAIL	Content Security Policy (CSP) Header Not Set
+10055	FAIL	CSP Unsafe Directives (unsafe-inline / unsafe-eval)
+10096	IGNORE	Timestamp Disclosure (JSON ISO timestamps beklenen API davranışı)
+10098	FAIL	Cross-Domain Misconfiguration (CORS wildcard)
+10202	FAIL	Absence of Anti-CSRF Tokens
+40012	FAIL	Cross Site Scripting (Reflected)
+40018	FAIL	SQL Injection
+90022	FAIL	Application Error Disclosure / Stack Trace

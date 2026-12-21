@@ -16,7 +16,12 @@ export function middleware(request: NextRequest): NextResponse {
   });
 
   const cspMode: CspMode = process.env.CSP_MODE === 'enforce' ? 'enforce' : 'report-only';
-  const headers = buildSecurityHeaders(nonce, cspMode);
+  const enableHsts =
+    process.env.APP_ENV === 'production' ||
+    process.env.APP_ENV === 'staging' ||
+    process.env.ENABLE_HSTS === 'true';
+  const cspReportUri = process.env.CSP_REPORT_URI || '/api/v1/security/csp-report';
+  const headers = buildSecurityHeaders(nonce, cspMode, { enableHsts, cspReportUri });
   for (const [key, value] of Object.entries(headers)) {
     response.headers.set(key, value);
   }

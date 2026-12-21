@@ -67,8 +67,18 @@ export const apiEnvSchema = z
       .string()
       .regex(/^\d+(?:\.\d{1,2})?$/, 'AI_DAILY_HARD_BUDGET_USD geçerli ondalık tutar olmalıdır.')
       .default('0.00'),
+    AI_MONTHLY_HARD_BUDGET_USD: z
+      .string()
+      .regex(/^\d+(?:\.\d{1,2})?$/, 'AI_MONTHLY_HARD_BUDGET_USD geçerli ondalık tutar olmalıdır.')
+      .default('0.00'),
+    AI_BUDGET_ALERT_THRESHOLD_PERCENT: z.coerce.number().int().min(50).max(99).default(80),
     AI_TENANT_MONTHLY_QUOTA_DOCS: z.coerce.number().int().min(0).default(0),
     CSP_MODE: z.enum(['report-only', 'enforce']).default('report-only'),
+    CSP_REPORT_URI: z.string().min(1).default('/api/v1/security/csp-report'),
+    METRICS_AUTH_TOKEN: z.string().min(24).optional(),
+    KMS_KEY_ID: z.string().min(4).optional(),
+    RETENTION_QUARANTINE_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+    RETENTION_EXPORT_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   })
   .superRefine((cfg, ctx) => {
     if (cfg.CORS_ALLOWED_ORIGINS.includes('*')) {
@@ -96,6 +106,20 @@ export const apiEnvSchema = z
             message: `${field} staging/production ortamında varsayılan placeholder değer alamaz.`,
           });
         }
+      }
+      if (cfg.METRICS_AUTH_TOKEN && PLACEHOLDER_RE.test(cfg.METRICS_AUTH_TOKEN)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['METRICS_AUTH_TOKEN'],
+          message: 'METRICS_AUTH_TOKEN staging/production ortamında placeholder değer alamaz.',
+        });
+      }
+      if (cfg.KMS_KEY_ID && PLACEHOLDER_RE.test(cfg.KMS_KEY_ID)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['KMS_KEY_ID'],
+          message: 'KMS_KEY_ID staging/production ortamında placeholder değer alamaz.',
+        });
       }
     }
 

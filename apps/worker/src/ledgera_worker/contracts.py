@@ -12,11 +12,63 @@ UUID_RE = re.compile(
 )
 VALID_EVENT_TYPES = frozenset(
     {
+        "document.inspect.requested.v1",
         "document.parse.requested.v1",
+        "document.split.requested.v1",
+        "document.classify.requested.v1",
+        "document.extract.requested.v1",
+        "document.direction.requested.v1",
         "export.generate.requested.v1",
         "dsr.purge.requested.v1",
     }
 )
+
+RABBITMQ_QUEUES: dict[str, str] = {
+    "default": "ledgera.documents",
+    "xml": "ledgera.documents.xml",
+    "split": "ledgera.documents.split",
+    "ocr_local": "ledgera.documents.ocr_local",
+    "ai_external": "ledgera.documents.ai_external",
+    "dlq": "ledgera.documents.dlq",
+}
+
+EVENT_TYPE_TO_QUEUE: dict[str, str] = {
+    "document.inspect.requested.v1": RABBITMQ_QUEUES["default"],
+    "document.parse.requested.v1": RABBITMQ_QUEUES["xml"],
+    "document.split.requested.v1": RABBITMQ_QUEUES["split"],
+    "document.classify.requested.v1": RABBITMQ_QUEUES["xml"],
+    "document.extract.requested.v1": RABBITMQ_QUEUES["ocr_local"],
+    "document.direction.requested.v1": RABBITMQ_QUEUES["xml"],
+}
+
+DOCUMENT_PROCESSING_TRANSITIONS: dict[str, frozenset[str]] = {
+    "UPLOAD_INITIATED": frozenset({"UPLOADED", "REJECTED", "DELETED"}),
+    "UPLOADED": frozenset({"SCANNING", "REJECTED", "QUARANTINED"}),
+    "SCANNING": frozenset({"READY_FOR_PROCESSING", "DUPLICATE_SKIPPED", "QUARANTINED", "REJECTED"}),
+    "QUARANTINED": frozenset({"DELETED"}),
+    "REJECTED": frozenset({"DELETED"}),
+    "READY_FOR_PROCESSING": frozenset(
+        {"QUEUED_FOR_EXTRACTION", "SPLIT_PARENT", "PROCESSING", "ARCHIVED", "DELETED"}
+    ),
+    "DUPLICATE_SKIPPED": frozenset({"ARCHIVED", "DELETED"}),
+    "SPLIT_PARENT": frozenset({"ARCHIVED", "DELETED"}),
+    "QUEUED_FOR_EXTRACTION": frozenset({"PROCESSING", "QUOTA_HOLD", "EXTRACTION_FAILED"}),
+    "PROCESSING": frozenset(
+        {"EXTRACTED_DRAFT", "NEEDS_HUMAN_REVIEW", "QUOTA_HOLD", "EXTRACTION_FAILED"}
+    ),
+    "EXTRACTED_DRAFT": frozenset({"NEEDS_HUMAN_REVIEW", "PROCESSING", "ARCHIVED", "DELETED"}),
+    "NEEDS_HUMAN_REVIEW": frozenset({"EXTRACTED_DRAFT", "PROCESSING", "ARCHIVED", "DELETED"}),
+    "QUOTA_HOLD": frozenset({"QUEUED_FOR_EXTRACTION", "NEEDS_HUMAN_REVIEW", "ARCHIVED"}),
+    "EXTRACTION_FAILED": frozenset(
+        {"QUEUED_FOR_EXTRACTION", "NEEDS_HUMAN_REVIEW", "QUARANTINED", "DELETED"}
+    ),
+    "ARCHIVED": frozenset({"DELETED"}),
+    "DELETED": frozenset(),
+}
+
+
+def can_transition_document_status(current: str, target: str) -> bool:
+    return target in DOCUMENT_PROCESSING_TRANSITIONS.get(current, frozenset())
 
 
 class EnvelopeValidationError(ValueError):

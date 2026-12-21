@@ -1,0 +1,42 @@
+# Ledgera Alertmanager On-Call & Eskalasyon Yönlendirmesi (FAZ-14)
+# Gerçek webhook/SMTP gizlileri Secret Manager üzerinden ortam/dosya olarak enjekte edilir.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: platform-default
+  group_by: ['alertname', 'severity', 'team']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 2h
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: oncall-critical-pager
+      repeat_interval: 30m
+    - matchers:
+        - team="security-oncall"
+      receiver: security-response
+      repeat_interval: 30m
+    - matchers:
+        - team="finops-oncall"
+      receiver: finops-ai-budget
+      repeat_interval: 1h
+
+receivers:
+  - name: platform-default
+    webhook_configs:
+      - url_file: /run/secrets/alertmanager_default_webhook_url
+        send_resolved: true
+  - name: oncall-critical-pager
+    webhook_configs:
+      - url_file: /run/secrets/alertmanager_critical_pager_url
+        send_resolved: true
+  - name: security-response
+    webhook_configs:
+      - url_file: /run/secrets/alertmanager_security_webhook_url
+        send_resolved: true
+  - name: finops-ai-budget
+    webhook_configs:
+      - url_file: /run/secrets/alertmanager_finops_webhook_url
+        send_resolved: true

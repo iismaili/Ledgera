@@ -1,15 +1,20 @@
 #!/usr/bin/env node
 /**
- * Next.js production bundle boyutu bütçe kontrolü (FAZ-03 performans bütçesi).
- * `.next/static/chunks` içindeki ilk yükleme ve toplam JS boyutlarını eşik değerlerle denetler.
+ * Next.js production bundle boyutu bütçe kontrolü (FAZ-03 & FAZ-04 performans bütçesi).
+ * `.next/static/chunks` toplam/tekil chunk limitlerini ve `app-build-manifest.json`
+ * üzerinden route başına JS (gzip ve sıkıştırılmamış) bütçesini denetler.
  */
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 const MAX_SINGLE_CHUNK_KB = 250;
 const MAX_TOTAL_JS_KB = 900;
+const MAX_ROUTE_GZIP_JS_KB = 150;
+const MAX_ROUTE_RAW_JS_KB = 450;
 
-const chunksDir = resolve(process.cwd(), 'apps/web/.next/static/chunks');
+const nextDir = resolve(process.cwd(), 'apps/web/.next');
+const chunksDir = join(nextDir, 'static/chunks');
 
 if (!existsSync(chunksDir)) {
   console.error(`Bundle klasörü bulunamadı: ${chunksDir}. Önce "pnpm build" çalıştırın.`);
@@ -58,7 +63,46 @@ if (largestKb > MAX_SINGLE_CHUNK_KB) {
   failed = true;
 }
 
+const appManifestPath = join(nextDir, 'app-build-manifest.json');
+if (existsSync(appManifestPath)) {
+  const manifest = JSON.parse(readFileSync(appManifestPath, 'utf8'));
+  const pages = manifest.pages ?? {};
+  for (const [route, assets] of Object.entries(pages)) {
+    if (!Array.isArray(assets) || !route.endsWith('/page')) {
+      continue;
+    }
+    const jsAssets = [...new Set(assets.filter((a) => typeof a === 'string' && a.endsWith('.js')))];
+    let routeRawBytes = 0;
+    let routeGzipBytes = 0;
+    for (const rel of jsAssets) {
+      const full = join(nextDir, rel);
+      if (existsSync(full)) {
+        const content = readFileSync(full);
+        routeRawBytes += content.length;
+        routeGzipBytes += gzipSync(content).length;
+      }
+    }
+    const routeRawKb = routeRawBytes / 1024;
+    const routeGzipKb = routeGzipBytes / 1024;
+    console.log(
+      `  Route ${route}: ${routeGzipKb.toFixed(1)} KB gzip (limit: ${MAX_ROUTE_GZIP_JS_KB} KB) | ${routeRawKb.toFixed(1)} KB raw (limit: ${MAX_ROUTE_RAW_JS_KB} KB)`,
+    );
+    if (routeGzipKb > MAX_ROUTE_GZIP_JS_KB) {
+      console.error(
+        `HATA: Route gzip JS bütçesi aşıldı (${route}: ${routeGzipKb.toFixed(1)} KB > ${MAX_ROUTE_GZIP_JS_KB} KB).`,
+      );
+      failed = true;
+    }
+    if (routeRawKb > MAX_ROUTE_RAW_JS_KB) {
+      console.error(
+        `HATA: Route raw JS bütçesi aşıldı (${route}: ${routeRawKb.toFixed(1)} KB > ${MAX_ROUTE_RAW_JS_KB} KB).`,
+      );
+      failed = true;
+    }
+  }
+}
+
 if (failed) {
   process.exit(1);
 }
-console.log('TAMAM: Next.js bundle boyutu bütçe içinde.');
+console.log('TAMAM: Next.js toplam, tekil ve route bazlı JS bütçesi sınırlar içinde.');

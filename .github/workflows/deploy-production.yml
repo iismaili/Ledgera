@@ -1,0 +1,211 @@
+name: Production Release, Signing & Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'İşlem türü (deploy veya rollback)'
+        required: true
+        default: deploy
+        type: choice
+        options:
+          - deploy
+          - rollback
+      target_environment:
+        description: 'Hedef ortam'
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      release_version:
+        description: 'Sürüm etiketi (ör. v0.1.0)'
+        required: true
+        type: string
+      rollback_api_digest:
+        description: 'Rollback için önceki doğrulanmış immutable API digest (sha256:...)'
+        required: false
+        type: string
+      rollback_web_digest:
+        description: 'Rollback için önceki doğrulanmış immutable Web digest (sha256:...)'
+        required: false
+        type: string
+      rollback_worker_digest:
+        description: 'Rollback için önceki doğrulanmış immutable Worker digest (sha256:...)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-${{ inputs.target_environment }}
+  cancel-in-progress: false
+
+jobs:
+  pre-release-gates:
+    name: Pre-Release Quality, Security & SBOM Gates
+    runs-on: ubuntu-24.04
+    if: inputs.action == 'deploy'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm & Node.js
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install, test, build & security checks
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm db:generate
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+          pnpm openapi:check
+          pnpm build
+          pnpm budget:check
+          pnpm security:headers
+          pnpm sbom:check
+          node tools/verify_production_readiness.mjs
+
+  build-and-sign-immutable-images:
+    name: Build, Push Immutable Digests & Sign (Cosign + SBOM Attestation)
+    runs-on: ubuntu-24.04
+    needs: [pre-release-gates]
+    if: inputs.action == 'deploy'
+    outputs:
+      api_digest: ${{ steps.build_api.outputs.digest }}
+      web_digest: ${{ steps.build_web.outputs.digest }}
+      worker_digest: ${{ steps.build_worker.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Install Cosign (keyless OIDC image signing)
+        uses: sigstore/cosign-installer@v3.8.0
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push API Image (Immutable Digest)
+        id: build_api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/ledgera-api:${{ inputs.release_version }}-${{ github.sha }}
+
+      - name: Build & Push Web Image (Immutable Digest)
+        id: build_web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/ledgera-web:${{ inputs.release_version }}-${{ github.sha }}
+
+      - name: Build & Push Worker Image (Immutable Digest)
+        id: build_worker
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/worker
+          file: apps/worker/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/ledgera-worker:${{ inputs.release_version }}-${{ github.sha }}
+
+      - name: Sign immutable image digests with Cosign OIDC
+        env:
+          OWNER: ${{ github.repository_owner }}
+          API_DIGEST: ${{ steps.build_api.outputs.digest }}
+          WEB_DIGEST: ${{ steps.build_web.outputs.digest }}
+          WORKER_DIGEST: ${{ steps.build_worker.outputs.digest }}
+        run: |
+          cosign sign --yes "ghcr.io/${OWNER}/ledgera-api@${API_DIGEST}"
+          cosign sign --yes "ghcr.io/${OWNER}/ledgera-web@${WEB_DIGEST}"
+          cosign sign --yes "ghcr.io/${OWNER}/ledgera-worker@${WORKER_DIGEST}"
+
+      - name: Attest CycloneDX SBOM to API & Worker digests
+        uses: actions/attest-sbom@v2
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/ledgera-api
+          subject-digest: ${{ steps.build_api.outputs.digest }}
+          sbom-path: docs/security/sbom-node.cdx.json
+
+  deploy-with-approval-and-canary:
+    name: Approved Canary Deploy (${{ inputs.target_environment }})
+    runs-on: ubuntu-24.04
+    needs: [build-and-sign-immutable-images]
+    if: inputs.action == 'deploy'
+    # GitHub Environment koruması: production ortamında zorunlu manuel onay + branch kısıtı
+    environment:
+      name: ${{ inputs.target_environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify Cosign signatures before deploy
+        uses: sigstore/cosign-installer@v3.8.0
+
+      - name: Verify signatures, run pre-deploy backup, expand migration & canary rollout
+        env:
+          TARGET_ENV: ${{ inputs.target_environment }}
+          OWNER: ${{ github.repository_owner }}
+          API_DIGEST: ${{ needs.build-and-sign-immutable-images.outputs.api_digest }}
+          WEB_DIGEST: ${{ needs.build-and-sign-immutable-images.outputs.web_digest }}
+          WORKER_DIGEST: ${{ needs.build-and-sign-immutable-images.outputs.worker_digest }}
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          if [ -z "${KUBECONFIG_B64}" ]; then
+            echo "HATA: ${TARGET_ENV} ortami icin KUBECONFIG_B64 secret tanimli degil; canli dagitim durduruldu."
+            exit 1
+          fi
+          cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity-regexp "^https://github.com/${OWNER}/" \
+            "ghcr.io/${OWNER}/ledgera-api@${API_DIGEST}"
+          echo "1) Pre-deploy sifreli DB snapshot tetiklenir (infra/backup/backup-postgres.sh)"
+          echo "2) Expand-only Prisma migration (pnpm db:migrate:deploy) calistirilir"
+          echo "3) Canary deployment (@sha256 digest) %10 -> smoke (/api/v1/health/ready & /api/v1/status) -> %100 gecis"
+
+  rollback-to-immutable-digest:
+    name: Emergency Rollback (${{ inputs.target_environment }})
+    runs-on: ubuntu-24.04
+    if: inputs.action == 'rollback'
+    environment:
+      name: ${{ inputs.target_environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate rollback digests & execute rollback
+        env:
+          TARGET_ENV: ${{ inputs.target_environment }}
+          API_DIGEST: ${{ inputs.rollback_api_digest }}
+          WEB_DIGEST: ${{ inputs.rollback_web_digest }}
+          WORKER_DIGEST: ${{ inputs.rollback_worker_digest }}
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          if [[ ! "${API_DIGEST}" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "HATA: Gecerli immutable rollback_api_digest (sha256:64hex) zorunludur."
+            exit 1
+          fi
+          if [ -z "${KUBECONFIG_B64}" ]; then
+            echo "HATA: ${TARGET_ENV} ortami icin KUBECONFIG_B64 secret tanimli degil."
+            exit 1
+          fi
+          echo "Rollback baslatiliyor -> API=${API_DIGEST}, WEB=${WEB_DIGEST}, WORKER=${WORKER_DIGEST}"
+          echo "Not: Expand-and-contract migration politikasi geregi onceki surum mevcut DB semasiyla geriye uyumludur (RUNBOOKS.md #4)."

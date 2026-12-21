@@ -3,6 +3,9 @@ import {
   Money,
   MoneyError,
   checkJournalBalance,
+  isValidNonNegativeDecimalString,
+  isValidPositiveDecimalString,
+  multiplyDecimalsToMoney,
   normalizeRateString,
   sumMoney,
 } from '../src/index.js';
@@ -89,5 +92,28 @@ describe('@ledgera/money', () => {
       Money.fromString('33.34'),
     ]);
     expect(total.toFixed()).toBe('100.00');
+  });
+
+  it('computes VAT percentage, withholding fractions, currency conversion and high-precision line multiplication', () => {
+    expect(Money.fromString('1000.00').percentage('20').toFixed()).toBe('200.00');
+    expect(Money.fromString('0.05').percentage('10').toFixed()).toBe('0.01');
+    expect(Money.fromString('200.00').fraction(9, 10).toFixed()).toBe('180.00');
+    expect(() => Money.fromString('100.00').fraction(1, 0)).toThrow(MoneyError);
+
+    const usd = Money.fromString('100.00', 'USD');
+    const converted = usd.convertCurrency('35.125000', 'TRY');
+    expect(converted.currency).toBe('TRY');
+    expect(converted.toFixed()).toBe('3512.50');
+    expect(() => usd.convertCurrency('0', 'TRY')).toThrow(MoneyError);
+    expect(() => usd.convertCurrency('-1.5', 'TRY')).toThrow(MoneyError);
+
+    expect(multiplyDecimalsToMoney('10.500', '12.3456', 'TRY').toFixed()).toBe('129.63');
+    expect(Money.fromString('10.00').compare(Money.fromString('10.01'))).toBe(-1);
+    expect(Money.fromString('10.01').compare(Money.fromString('10.01'))).toBe(0);
+    expect(Money.fromString('10.02').compare(Money.fromString('10.01'))).toBe(1);
+    expect(isValidPositiveDecimalString('0.0001')).toBe(true);
+    expect(isValidPositiveDecimalString('0')).toBe(false);
+    expect(isValidNonNegativeDecimalString('0')).toBe(true);
+    expect(isValidNonNegativeDecimalString('-0.01')).toBe(false);
   });
 });

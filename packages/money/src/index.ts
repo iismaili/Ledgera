@@ -94,6 +94,34 @@ export class Money {
     return new Money(this.value.times(rate), this.currency);
   }
 
+  percentage(percentString: string): Money {
+    const percent = parseStrictDecimalString(percentString);
+    return new Money(this.value.times(percent).div(100), this.currency);
+  }
+
+  fraction(numerator: number, denominator: number): Money {
+    if (!Number.isInteger(numerator) || !Number.isInteger(denominator) || denominator <= 0) {
+      throw new MoneyError('Kesir payı tam sayı, paydası pozitif tam sayı olmalıdır.');
+    }
+    return new Money(this.value.times(numerator).div(denominator), this.currency);
+  }
+
+  convertCurrency(exchangeRateString: string, targetCurrency: CurrencyCode): Money {
+    const rate = parseStrictDecimalString(exchangeRateString);
+    if (rate.lte(0)) {
+      throw new MoneyError('Döviz kuru pozitif olmalıdır.');
+    }
+    return new Money(this.value.times(rate), targetCurrency);
+  }
+
+  compare(other: Money): -1 | 0 | 1 {
+    this.assertSameCurrency(other);
+    const cmp = this.value.comparedTo(other.value);
+    if (cmp < 0) return -1;
+    if (cmp > 0) return 1;
+    return 0;
+  }
+
   equals(other: Money): boolean {
     return this.currency === other.currency && this.value.equals(other.value);
   }
@@ -131,6 +159,39 @@ export class Money {
 export function normalizeRateString(raw: string): string {
   const rate = parseStrictDecimalString(raw);
   return rate.toFixed(MONEY_RATE_SCALE, Decimal.ROUND_HALF_UP);
+}
+
+/**
+ * Miktar ve yüksek hassasiyetli birim fiyat (örn. 6 ondalık) gibi iki ondalık string'i
+ * ara yuvarlama olmadan çarpar ve hedef para biriminde scale=2 (ROUND_HALF_UP) Money üretir.
+ */
+export function multiplyDecimalsToMoney(
+  leftRaw: string,
+  rightRaw: string,
+  currency: CurrencyCode = DEFAULT_CURRENCY,
+): Money {
+  const left = parseStrictDecimalString(leftRaw);
+  const right = parseStrictDecimalString(rightRaw);
+  const product = left.times(right);
+  return Money.fromString(product.toFixed(MONEY_AMOUNT_SCALE, Decimal.ROUND_HALF_UP), currency);
+}
+
+export function isValidPositiveDecimalString(raw: string): boolean {
+  try {
+    const parsed = parseStrictDecimalString(raw);
+    return parsed.gt(0);
+  } catch {
+    return false;
+  }
+}
+
+export function isValidNonNegativeDecimalString(raw: string): boolean {
+  try {
+    const parsed = parseStrictDecimalString(raw);
+    return parsed.gte(0);
+  } catch {
+    return false;
+  }
 }
 
 export function sumMoney(

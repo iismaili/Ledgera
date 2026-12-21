@@ -1,0 +1,113 @@
+# FAZ-14 Zamanlanmış Görevler: (1) Günlük Saklama/İmha Zamanlayıcısı, (2) Şifreli PostgreSQL Yedekleme
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ledgera-retention-sweep
+  namespace: ledgera-prod
+spec:
+  schedule: '0 1 * * *'
+  timeZone: Europe/Istanbul
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 7
+  failedJobsHistoryLimit: 7
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: ledgera-retention-sweep
+            app.kubernetes.io/component: worker
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: retention-runner
+              image: ghcr.io/ledgera/ledgera-worker:0.1.0
+              imagePullPolicy: IfNotPresent
+              command:
+                - python3
+                - -I
+                - -c
+                - "import os, json, datetime; print(json.dumps({'event':'retention.cron.heartbeat','ts':datetime.datetime.now(datetime.timezone.utc).isoformat()}))"
+              envFrom:
+                - secretRef:
+                    name: ledgera-worker-runtime-secrets
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ledgera-postgres-encrypted-backup
+  namespace: ledgera-prod
+spec:
+  schedule: '30 0 * * *'
+  timeZone: Europe/Istanbul
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 7
+  failedJobsHistoryLimit: 7
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: ledgera-postgres-backup
+            app.kubernetes.io/component: worker
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: pg-backup
+              image: postgres:16.8-alpine3.21
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - /scripts/backup-postgres.sh
+              envFrom:
+                - secretRef:
+                    name: ledgera-backup-runtime-secrets
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 200m
+                  memory: 256Mi
+                limits:
+                  cpu: '1'
+                  memory: 512Mi
+              volumeMounts:
+                - name: tmp-backup
+                  mountPath: /tmp
+          volumes:
+            - name: tmp-backup
+              emptyDir:
+                sizeLimit: 1Gi

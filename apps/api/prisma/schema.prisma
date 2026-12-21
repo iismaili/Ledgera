@@ -18,35 +18,346 @@ enum CompanyStatus {
   ARCHIVED
 }
 
-model Tenant {
-  id                  String       @id @default(uuid()) @db.Uuid
-  slug                String       @unique @db.VarChar(64)
-  name                String       @db.VarChar(160)
-  status              TenantStatus @default(ACTIVE)
-  dataResidencyRegion String       @default("tr-istanbul") @map("data_residency_region") @db.VarChar(32)
-  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  ANONYMIZED
+}
 
-  companies        Company[]
-  auditLogs        AuditLog[]
-  jobIdempotencies JobIdempotency[]
+enum TenantRole {
+  TENANT_ADMIN
+  MEMBER
+}
+
+enum CompanyRole {
+  VIEWER
+  UPLOADER
+  ACCOUNTANT
+  APPROVER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum OneTimeTokenPurpose {
+  PASSWORD_RESET
+  TENANT_INVITE
+}
+
+enum DsrRequestType {
+  ACCESS_EXPORT
+  ERASURE_ANONYMIZE
+  RESTRICT_PROCESSING
+}
+
+enum DsrRequestStatus {
+  RECEIVED
+  COMPLETED
+  PARTIAL_LEGAL_HOLD
+  REJECTED
+}
+
+enum DocumentType {
+  UBL_TR_XML
+  PDF_INVOICE
+  IMAGE_RECEIPT
+  MULTI_DOC_PDF
+  ZIP_XML_BATCH
+  UNKNOWN
+}
+
+enum DocumentStatus {
+  UPLOAD_INITIATED
+  UPLOADED
+  SCANNING
+  QUARANTINED
+  REJECTED
+  READY_FOR_PROCESSING
+  DUPLICATE_SKIPPED
+  SPLIT_PARENT
+  QUEUED_FOR_EXTRACTION
+  PROCESSING
+  EXTRACTED_DRAFT
+  NEEDS_HUMAN_REVIEW
+  VALIDATED_READY
+  VALIDATION_FAILED
+  CLASSIFIED_NO_ENTRY
+  QUOTA_HOLD
+  EXTRACTION_FAILED
+  ARCHIVED
+  DELETED
+}
+
+enum ValidationOutcome {
+  PASSED
+  NEEDS_REVIEW
+  FAILED
+  CLASSIFIED_NO_ENTRY
+}
+
+enum FieldValidationStatus {
+  VALID
+  WARNING
+  ERROR
+}
+
+enum DuplicateResolutionAction {
+  CONFIRMED_DUPLICATE
+  MARKED_FALSE_POSITIVE
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+  COST
+  OFF_BALANCE
+}
+
+enum AccountSource {
+  TDHP_DEFAULT
+  IMPORTED_TARGET_PROGRAM
+  TENANT_CUSTOM
+}
+
+enum CounterpartyRole {
+  SUPPLIER
+  CUSTOMER
+  BOTH
+}
+
+enum ItemKind {
+  GOODS
+  SERVICE
+  EXPENSE
+  FIXED_ASSET
+}
+
+enum AccountingRuleType {
+  SUPPLIER_ACCOUNT
+  DESCRIPTION_ACCOUNT
+  AMOUNT_THRESHOLD
+  DOCUMENT_CATEGORY_DEFAULT
+  COUNTERPARTY_SETTLEMENT
+}
+
+enum AccountingRuleStatus {
+  DRAFT
+  PUBLISHED
+  DEPRECATED
+  ARCHIVED
+}
+
+enum SmmmSignoffStatus {
+  PENDING_SMMM_APPROVAL
+  APPROVED
+}
+
+enum RuleSuggestionStatus {
+  PENDING_REVIEW
+  ACCEPTED_AS_DRAFT
+  REJECTED
+}
+
+enum RecordDraftType {
+  JOURNAL_ENTRY
+  PRE_ACCOUNTING_INVOICE
+  DISPATCH_NOTE
+}
+
+enum JournalDraftStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  EXPORTED
+  SUPERSEDED
+}
+
+enum JournalDraftActionType {
+  CREATED
+  EDITED
+  APPROVED
+  BULK_APPROVED
+  REJECTED
+  REOPENED
+  APPROVAL_REVOKED
+  EXPORTED
+  REVISION_OPENED_FROM_EXPORTED
+}
+
+enum DraftCommentCategory {
+  REVIEW_NOTE
+  CORRECTION_EXPLANATION
+  REGULATORY_NOTE
+  REJECTION_NOTE
+}
+
+enum DocumentCategory {
+  SALES_INVOICE
+  PURCHASE_INVOICE
+  RETURN_INVOICE
+  RETAIL_RECEIPT
+  DESPATCH_ADVICE
+  BANK_RECEIPT
+  OTHER
+}
+
+enum InvoiceDirection {
+  SALES
+  PURCHASE
+  NON_ACCOUNTING
+  AMBIGUOUS
+  UNKNOWN
+}
+
+enum ProcessingJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  RETRY_SCHEDULED
+  QUOTA_HOLD
+  DEAD_LETTERED
+}
+
+enum MalwareScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+  ERROR
+}
+
+enum UploadMode {
+  SINGLE_PRESIGNED
+  MULTIPART_PRESIGNED
+}
+
+enum UploadSessionStatus {
+  INITIATED
+  PARTS_UPLOADING
+  COMPLETED
+  ABORTED
+  EXPIRED
+}
+
+enum LifecycleEventType {
+  RETENTION_SET
+  LEGAL_HOLD_ENABLED
+  LEGAL_HOLD_RELEASED
+  SOFT_DELETED
+  PURGED
+  BACKUP_VERIFIED
+  RESTORED_FROM_BACKUP
+  QUARANTINED
+}
+
+model Tenant {
+  id                   String       @id @default(uuid()) @db.Uuid
+  slug                 String       @unique @db.VarChar(64)
+  name                 String       @db.VarChar(160)
+  status               TenantStatus @default(ACTIVE)
+  dataResidencyRegion  String       @default("tr-istanbul") @map("data_residency_region") @db.VarChar(32)
+  planCode             String       @default("mvp0_xml_only") @map("plan_code") @db.VarChar(48)
+  monthlyAiDocQuota    Int          @default(0) @map("monthly_ai_doc_quota")
+  dailyAiHardBudgetUsd Decimal      @default(0.00) @map("daily_ai_hard_budget_usd") @db.Decimal(12, 2)
+  externalAiEnabled    Boolean      @default(false) @map("external_ai_enabled")
+  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  companies          Company[]
+  tenantMemberships  TenantMembership[]
+  companyMemberships CompanyMembership[]
+  sessions           AuthSession[]
+  oneTimeTokens      OneTimeToken[]
+  quotaUsages        AiQuotaUsage[]
+  dsrRequests        DsrRequest[]
+  companyFiles            CompanyFileMetadata[]
+  documents               Document[]
+  uploadSessions          UploadSession[]
+  documentLifecycleEvents DocumentLifecycleEvent[]
+  documentExtractions     DocumentExtraction[]
+  extractionCacheEntries  ExtractionCacheEntry[]
+  supplierProfiles        SupplierProfile[]
+  processingJobRuns       ProcessingJobRun[]
+  documentValidationRuns  DocumentValidationRun[]
+  documentFieldStates     DocumentFieldState[]
+  duplicateResolutions    DuplicateResolutionDecision[]
+  companyAccountingSettings CompanyAccountingSettings[]
+  chartOfAccountsEntries  ChartOfAccountsEntry[]
+  counterpartyCards       CounterpartyCard[]
+  itemCards               ItemCard[]
+  accountingRules         AccountingRule[]
+  accountingRuleVersions  AccountingRuleVersion[]
+  approvedCorrections     ApprovedAccountCorrection[]
+  ruleSuggestions         RuleSuggestion[]
+  journalDrafts           JournalDraft[]
+  journalDraftLines       JournalDraftLine[]
+  journalDraftRevisions   JournalDraftRevision[]
+  journalDraftComments    JournalDraftComment[]
+  exportJobs              ExportJob[]
+  exportJobItems          ExportJobItem[]
+  integrationCredentials  IntegrationCredential[]
+  integrationDispatchBatches IntegrationDispatchBatch[]
+  integrationErrorQueueItems IntegrationErrorQueueItem[]
+  auditLogs               AuditLog[]
+  jobIdempotencies        JobIdempotency[]
 
   @@map("tenants")
 }
 
 model Company {
-  id                  String        @id @default(uuid()) @db.Uuid
-  tenantId            String        @map("tenant_id") @db.Uuid
-  code                String        @db.VarChar(32)
-  legalName           String        @map("legal_name") @db.VarChar(200)
-  taxNumber           String        @map("tax_number") @db.VarChar(11)
-  defaultCurrency     String        @default("TRY") @map("default_currency") @db.Char(3)
-  approvalThreshold   Decimal       @default(0.00) @map("approval_threshold") @db.Decimal(18, 2)
-  status              CompanyStatus @default(ACTIVE)
-  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                        String        @id @default(uuid()) @db.Uuid
+  tenantId                  String        @map("tenant_id") @db.Uuid
+  code                      String        @db.VarChar(32)
+  legalName                 String        @map("legal_name") @db.VarChar(200)
+  taxNumber                 String        @map("tax_number") @db.VarChar(11)
+  defaultCurrency           String        @default("TRY") @map("default_currency") @db.Char(3)
+  activeFiscalPeriodYm      String        @default("2026-12") @map("active_fiscal_period_ym") @db.Char(7)
+  approvalThreshold         Decimal       @default(0.00) @map("approval_threshold") @db.Decimal(18, 2)
+  monthlyAiDocQuotaOverride Int?          @map("monthly_ai_doc_quota_override")
+  externalAiEnabledOverride Boolean?      @map("external_ai_enabled_override")
+  legalHold                 Boolean       @default(false) @map("legal_hold")
+  retentionUntil            DateTime?     @map("retention_until") @db.Timestamptz(6)
+  processingRestricted      Boolean       @default(false) @map("processing_restricted")
+  status                    CompanyStatus @default(ACTIVE)
+  createdAt                 DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant             Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  companyMemberships CompanyMembership[]
+  quotaUsages        AiQuotaUsage[]
+  dsrRequests             DsrRequest[]
+  files                   CompanyFileMetadata[]
+  documents               Document[]
+  uploadSessions          UploadSession[]
+  documentLifecycleEvents DocumentLifecycleEvent[]
+  documentExtractions     DocumentExtraction[]
+  supplierProfiles        SupplierProfile[]
+  processingJobRuns       ProcessingJobRun[]
+  documentValidationRuns  DocumentValidationRun[]
+  documentFieldStates     DocumentFieldState[]
+  duplicateResolutions    DuplicateResolutionDecision[]
+  accountingSettings      CompanyAccountingSettings?
+  chartOfAccountsEntries  ChartOfAccountsEntry[]
+  counterpartyCards       CounterpartyCard[]
+  itemCards               ItemCard[]
+  accountingRules         AccountingRule[]
+  accountingRuleVersions  AccountingRuleVersion[]
+  approvedCorrections     ApprovedAccountCorrection[]
+  ruleSuggestions         RuleSuggestion[]
+  journalDrafts           JournalDraft[]
+  journalDraftLines       JournalDraftLine[]
+  journalDraftRevisions   JournalDraftRevision[]
+  journalDraftComments    JournalDraftComment[]
+  exportJobs              ExportJob[]
+  exportJobItems          ExportJobItem[]
+  integrationCredentials  IntegrationCredential[]
+  integrationDispatchBatches IntegrationDispatchBatch[]
+  integrationErrorQueueItems IntegrationErrorQueueItem[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, taxNumber])
@@ -54,21 +365,206 @@ model Company {
   @@map("companies")
 }
 
+model User {
+  id                    String     @id @default(uuid()) @db.Uuid
+  email                 String     @unique @db.VarChar(254)
+  fullName              String     @map("full_name") @db.VarChar(160)
+  passwordHash          String     @map("password_hash") @db.VarChar(512)
+  status                UserStatus @default(ACTIVE)
+  mfaEnabled            Boolean    @default(false) @map("mfa_enabled")
+  mfaSecretEncrypted    String?    @map("mfa_secret_encrypted") @db.Text
+  mfaKeyVersion         Int        @default(1) @map("mfa_key_version")
+  mfaRecoveryCodeHashes Json       @default("[]") @map("mfa_recovery_code_hashes")
+  processingRestricted  Boolean    @default(false) @map("processing_restricted")
+  failedLoginCount      Int        @default(0) @map("failed_login_count")
+  lockedUntil           DateTime?  @map("locked_until") @db.Timestamptz(6)
+  anonymizedAt          DateTime?  @map("anonymized_at") @db.Timestamptz(6)
+  createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenantMemberships  TenantMembership[]
+  companyMemberships CompanyMembership[]
+  sessions           AuthSession[]
+  oneTimeTokens      OneTimeToken[]
+  uploadedDocuments  Document[]
+  uploadSessions     UploadSession[]
+
+  @@map("users")
+}
+
+model TenantMembership {
+  id        String           @id @default(uuid()) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  role      TenantRole       @default(MEMBER)
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+  @@index([tenantId])
+  @@map("tenant_memberships")
+}
+
+model CompanyMembership {
+  id                String           @id @default(uuid()) @db.Uuid
+  tenantId          String           @map("tenant_id") @db.Uuid
+  companyId         String           @map("company_id") @db.Uuid
+  userId            String           @map("user_id") @db.Uuid
+  role              CompanyRole      @default(VIEWER)
+  maxApprovalAmount Decimal?         @map("max_approval_amount") @db.Decimal(18, 2)
+  canExportApproved Boolean          @default(false) @map("can_export_approved")
+  status            MembershipStatus @default(ACTIVE)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, userId])
+  @@index([tenantId, userId])
+  @@index([tenantId, companyId])
+  @@map("company_memberships")
+}
+
+model AuthSession {
+  id              String    @id @default(uuid()) @db.Uuid
+  tokenHash       String    @unique @map("token_hash") @db.Char(64)
+  userId          String    @map("user_id") @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  activeCompanyId String?   @map("active_company_id") @db.Uuid
+  csrfTokenHash   String    @map("csrf_token_hash") @db.Char(64)
+  mfaPending      Boolean   @default(false) @map("mfa_pending")
+  mfaVerifiedAt   DateTime? @map("mfa_verified_at") @db.Timestamptz(6)
+  lastStepUpAt    DateTime? @map("last_step_up_at") @db.Timestamptz(6)
+  sourceIpHash    String?   @map("source_ip_hash") @db.Char(64)
+  userAgentHash   String?   @map("user_agent_hash") @db.Char(64)
+  idleExpiresAt   DateTime  @map("idle_expires_at") @db.Timestamptz(6)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, userId])
+  @@index([userId, revokedAt])
+  @@map("auth_sessions")
+}
+
+model OneTimeToken {
+  id                 String              @id @default(uuid()) @db.Uuid
+  tokenHash          String              @unique @map("token_hash") @db.Char(64)
+  purpose            OneTimeTokenPurpose
+  email              String              @db.VarChar(254)
+  userId             String?             @map("user_id") @db.Uuid
+  tenantId           String?             @map("tenant_id") @db.Uuid
+  companyId          String?             @map("company_id") @db.Uuid
+  invitedTenantRole  TenantRole?         @map("invited_tenant_role")
+  invitedCompanyRole CompanyRole?        @map("invited_company_role")
+  expiresAt          DateTime            @map("expires_at") @db.Timestamptz(6)
+  usedAt             DateTime?           @map("used_at") @db.Timestamptz(6)
+  revokedAt          DateTime?           @map("revoked_at") @db.Timestamptz(6)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([email, purpose])
+  @@index([tenantId, purpose])
+  @@map("one_time_tokens")
+}
+
+model AiQuotaUsage {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  periodYm  String   @map("period_ym") @db.Char(7)
+  docsUsed  Int      @default(0) @map("docs_used")
+  spentUsd  Decimal  @default(0.0000) @map("spent_usd") @db.Decimal(12, 4)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, periodYm])
+  @@index([tenantId, periodYm])
+  @@map("ai_quota_usages")
+}
+
+model DsrRequest {
+  id               String           @id @default(uuid()) @db.Uuid
+  tenantId         String           @map("tenant_id") @db.Uuid
+  companyId        String?          @map("company_id") @db.Uuid
+  actorUserId      String           @map("actor_user_id") @db.Uuid
+  subjectUserId    String?          @map("subject_user_id") @db.Uuid
+  subjectEmailHash String           @map("subject_email_hash") @db.Char(64)
+  requestType      DsrRequestType   @map("request_type")
+  status           DsrRequestStatus @default(RECEIVED)
+  legalHoldApplied Boolean          @default(false) @map("legal_hold_applied")
+  legalBasisNote   String?          @map("legal_basis_note") @db.VarChar(500)
+  dueAt            DateTime         @map("due_at") @db.Timestamptz(6)
+  resolvedAt       DateTime?        @map("resolved_at") @db.Timestamptz(6)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt])
+  @@map("dsr_requests")
+}
+
+model CompanyFileMetadata {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  companyId        String    @map("company_id") @db.Uuid
+  uploadedByUserId String    @map("uploaded_by_user_id") @db.Uuid
+  storageBucket    String    @map("storage_bucket") @db.VarChar(96)
+  storageObjectKey String    @map("storage_object_key") @db.VarChar(512)
+  safeFileName     String    @map("safe_file_name") @db.VarChar(180)
+  mimeType         String    @map("mime_type") @db.VarChar(96)
+  sizeBytes        Int       @map("size_bytes")
+  sha256           String    @db.Char(64)
+  quarantined      Boolean   @default(false)
+  legalHold        Boolean   @default(false) @map("legal_hold")
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, storageObjectKey])
+  @@index([tenantId, companyId])
+  @@map("company_file_metadata")
+}
+
 model AuditLog {
   id            String   @id @default(uuid()) @db.Uuid
   tenantId      String   @map("tenant_id") @db.Uuid
   companyId     String?  @map("company_id") @db.Uuid
   actorUserId   String?  @map("actor_user_id") @db.Uuid
+  actorRole     String?  @map("actor_role") @db.VarChar(32)
   action        String   @db.VarChar(96)
   resourceType  String   @map("resource_type") @db.VarChar(64)
   resourceId    String?  @map("resource_id") @db.VarChar(128)
+  outcome       String   @default("success") @db.VarChar(16)
+  reasonCode    String?  @map("reason_code") @db.VarChar(64)
   correlationId String   @map("correlation_id") @db.VarChar(128)
+  sourceIpHash  String?  @map("source_ip_hash") @db.Char(64)
+  userAgentHash String?  @map("user_agent_hash") @db.Char(64)
   metadataJson  Json     @default("{}") @map("metadata_json")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@index([tenantId, createdAt])
+  @@index([tenantId, companyId, createdAt, id])
   @@index([correlationId])
   @@map("audit_logs")
 }
@@ -86,4 +582,870 @@ model JobIdempotency {
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, createdAt])
   @@map("job_idempotencies")
+}
+
+model Document {
+  id                          String            @id @default(uuid()) @db.Uuid
+  tenantId                    String            @map("tenant_id") @db.Uuid
+  companyId                   String            @map("company_id") @db.Uuid
+  uploadedByUserId            String            @map("uploaded_by_user_id") @db.Uuid
+  parentDocumentId            String?           @map("parent_document_id") @db.Uuid
+  documentType                DocumentType      @default(UNKNOWN) @map("document_type")
+  status                      DocumentStatus    @default(UPLOAD_INITIATED)
+  sourceChannel               String            @default("web_upload") @map("source_channel") @db.VarChar(32)
+  originalFileNameSafe        String            @map("original_file_name_safe") @db.VarChar(180)
+  extension                   String            @db.VarChar(16)
+  declaredMimeType            String            @map("declared_mime_type") @db.VarChar(96)
+  detectedMimeType            String?           @map("detected_mime_type") @db.VarChar(96)
+  sizeBytes                   Int               @map("size_bytes")
+  sha256                      String            @db.Char(64)
+  pageCount                   Int?              @map("page_count")
+  pageRangeStart              Int?              @map("page_range_start")
+  pageRangeEnd                Int?              @map("page_range_end")
+  storageBucket               String            @map("storage_bucket") @db.VarChar(96)
+  storageObjectKey            String            @map("storage_object_key") @db.VarChar(512)
+  storageVersionId            String?           @map("storage_version_id") @db.VarChar(128)
+  malwareScanStatus           MalwareScanStatus @default(PENDING) @map("malware_scan_status")
+  malwareScanEngine           String?           @map("malware_scan_engine") @db.VarChar(64)
+  malwareSignature            String?           @map("malware_signature") @db.VarChar(160)
+  quarantineReason            String?           @map("quarantine_reason") @db.VarChar(256)
+  deduplicatedFromDocumentId  String?           @map("deduplicated_from_document_id") @db.Uuid
+  idempotencyKey              String?           @map("idempotency_key") @db.VarChar(256)
+  retentionUntil              DateTime          @map("retention_until") @db.Timestamptz(6)
+  legalHold                   Boolean           @default(false) @map("legal_hold")
+  backupVerifiedAt            DateTime?         @map("backup_verified_at") @db.Timestamptz(6)
+  deletedAt                   DateTime?         @map("deleted_at") @db.Timestamptz(6)
+  purgedAt                    DateTime?         @map("purged_at") @db.Timestamptz(6)
+  createdAt                   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant          Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company         Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  uploadedBy      User                     @relation(fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  parentDocument  Document?                @relation("DocumentHierarchy", fields: [parentDocumentId], references: [id], onDelete: Restrict)
+  childDocuments  Document[]               @relation("DocumentHierarchy")
+  lifecycleEvents DocumentLifecycleEvent[]
+  extractions     DocumentExtraction[]
+  jobRuns         ProcessingJobRun[]
+  validationRuns  DocumentValidationRun[]
+  fieldStates     DocumentFieldState[]
+  duplicateResolutions DuplicateResolutionDecision[]
+
+  @@unique([tenantId, storageObjectKey])
+  @@index([tenantId, companyId, sha256])
+  @@index([tenantId, companyId, status])
+  @@index([tenantId, companyId, status, createdAt, id])
+  @@index([tenantId, companyId, createdAt, id])
+  @@index([tenantId, companyId, documentType, createdAt])
+  @@index([tenantId, parentDocumentId])
+  @@map("documents")
+}
+
+model UploadSession {
+  id                String              @id @default(uuid()) @db.Uuid
+  tenantId          String              @map("tenant_id") @db.Uuid
+  companyId         String              @map("company_id") @db.Uuid
+  userId            String              @map("user_id") @db.Uuid
+  idempotencyKey    String              @map("idempotency_key") @db.VarChar(256)
+  status            UploadSessionStatus @default(INITIATED)
+  declaredFileName  String              @map("declared_file_name") @db.VarChar(180)
+  declaredExtension String              @map("declared_extension") @db.VarChar(16)
+  declaredMimeType  String              @map("declared_mime_type") @db.VarChar(96)
+  declaredSizeBytes Int                 @map("declared_size_bytes")
+  expectedSha256    String              @map("expected_sha256") @db.Char(64)
+  isMultiDocPdf     Boolean             @default(false) @map("is_multi_doc_pdf")
+  uploadMode        UploadMode          @map("upload_mode")
+  storageBucket     String              @map("storage_bucket") @db.VarChar(96)
+  storageObjectKey  String              @map("storage_object_key") @db.VarChar(512)
+  multipartUploadId String?             @map("multipart_upload_id") @db.VarChar(256)
+  partSizeBytes     Int                 @map("part_size_bytes")
+  totalParts        Int                 @map("total_parts")
+  uploadedPartsJson Json                @default("[]") @map("uploaded_parts_json")
+  documentId        String?             @map("document_id") @db.Uuid
+  expiresAt         DateTime            @map("expires_at") @db.Timestamptz(6)
+  completedAt       DateTime?           @map("completed_at") @db.Timestamptz(6)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, idempotencyKey])
+  @@index([tenantId, companyId, status])
+  @@index([expiresAt])
+  @@map("upload_sessions")
+}
+
+model DocumentLifecycleEvent {
+  id            String             @id @default(uuid()) @db.Uuid
+  tenantId      String             @map("tenant_id") @db.Uuid
+  companyId     String             @map("company_id") @db.Uuid
+  documentId    String             @map("document_id") @db.Uuid
+  actorUserId   String?            @map("actor_user_id") @db.Uuid
+  eventType     LifecycleEventType @map("event_type")
+  reason        String?            @db.VarChar(256)
+  metadataJson  Json               @default("{}") @map("metadata_json")
+  correlationId String             @map("correlation_id") @db.VarChar(128)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, documentId, createdAt])
+  @@map("document_lifecycle_events")
+}
+
+model DocumentExtraction {
+  id                      String           @id @default(uuid()) @db.Uuid
+  tenantId                String           @map("tenant_id") @db.Uuid
+  companyId               String           @map("company_id") @db.Uuid
+  documentId              String           @map("document_id") @db.Uuid
+  correlationId           String           @map("correlation_id") @db.VarChar(128)
+  schemaVersion           String           @default("1.0") @map("schema_version") @db.VarChar(16)
+  extractorVersion        String           @map("extractor_version") @db.VarChar(32)
+  promptVersion           String           @map("prompt_version") @db.VarChar(32)
+  contentHash             String           @map("content_hash") @db.Char(64)
+  documentCategory        DocumentCategory @default(OTHER) @map("document_category")
+  categoryConfidence      Decimal          @default(0.0000) @map("category_confidence") @db.Decimal(5, 4)
+  invoiceDirection        InvoiceDirection @default(UNKNOWN) @map("invoice_direction")
+  matchedCompanyTaxNumber String?          @map("matched_company_tax_number") @db.VarChar(11)
+  selectedTier            Int              @map("selected_tier")
+  overallConfidence       Decimal          @default(0.0000) @map("overall_confidence") @db.Decimal(5, 4)
+  needsHumanReview        Boolean          @default(true) @map("needs_human_review")
+  requiresHumanApproval   Boolean          @default(true) @map("requires_human_approval")
+  reviewReasonsJson       Json             @default("[]") @map("review_reasons_json")
+  fieldsJson              Json             @default("{}") @map("fields_json")
+  tierHistoryJson         Json             @default("[]") @map("tier_history_json")
+  aiCallCount             Int              @default(0) @map("ai_call_count")
+  inputTokens             Int              @default(0) @map("input_tokens")
+  outputTokens            Int              @default(0) @map("output_tokens")
+  estimatedCostUsd        Decimal          @default(0.000000) @map("estimated_cost_usd") @db.Decimal(12, 6)
+  cacheHit                Boolean          @default(false) @map("cache_hit")
+  fallbackUsed            Boolean          @default(false) @map("fallback_used")
+  durationMs              Int              @default(0) @map("duration_ms")
+  createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, companyId, documentId])
+  @@index([tenantId, contentHash])
+  @@index([tenantId, selectedTier, createdAt])
+  @@index([tenantId, companyId, selectedTier, createdAt])
+  @@map("document_extractions")
+}
+
+model ExtractionCacheEntry {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  contentHash      String   @map("content_hash") @db.Char(64)
+  extractorVersion String   @map("extractor_version") @db.VarChar(32)
+  promptVersion    String   @map("prompt_version") @db.VarChar(32)
+  resultJson       Json     @map("result_json")
+  hitCount         Int      @default(0) @map("hit_count")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastHitAt        DateTime @default(now()) @map("last_hit_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, contentHash, extractorVersion, promptVersion])
+  @@index([tenantId, lastHitAt])
+  @@map("extraction_cache_entries")
+}
+
+model SupplierProfile {
+  id                   String   @id @default(uuid()) @db.Uuid
+  tenantId             String   @map("tenant_id") @db.Uuid
+  companyId            String   @map("company_id") @db.Uuid
+  supplierTaxNumber    String   @map("supplier_tax_number") @db.VarChar(11)
+  supplierName         String   @map("supplier_name") @db.VarChar(200)
+  approvedHintsJson    Json     @default("{}") @map("approved_hints_json")
+  approvedSampleCount  Int      @default(0) @map("approved_sample_count")
+  autoApproveAllowed   Boolean  @default(false) @map("auto_approve_allowed")
+  lastApprovedByUserId String?  @map("last_approved_by_user_id") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, supplierTaxNumber])
+  @@index([tenantId, companyId])
+  @@map("supplier_profiles")
+}
+
+model ProcessingJobRun {
+  id             String              @id @default(uuid()) @db.Uuid
+  tenantId       String              @map("tenant_id") @db.Uuid
+  companyId      String              @map("company_id") @db.Uuid
+  documentId     String              @map("document_id") @db.Uuid
+  queueName      String              @map("queue_name") @db.VarChar(96)
+  eventType      String              @map("event_type") @db.VarChar(96)
+  idempotencyKey String              @map("idempotency_key") @db.VarChar(256)
+  correlationId  String              @map("correlation_id") @db.VarChar(128)
+  status         ProcessingJobStatus @default(QUEUED)
+  attemptCount   Int                 @default(0) @map("attempt_count")
+  maxAttempts    Int                 @default(3) @map("max_attempts")
+  nextRetryAt    DateTime?           @map("next_retry_at") @db.Timestamptz(6)
+  errorCode      String?             @map("error_code") @db.VarChar(64)
+  poisonMessage  Boolean             @default(false) @map("poison_message")
+  deadLetteredAt DateTime?           @map("dead_lettered_at") @db.Timestamptz(6)
+  startedAt      DateTime?           @map("started_at") @db.Timestamptz(6)
+  completedAt    DateTime?           @map("completed_at") @db.Timestamptz(6)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, companyId, documentId])
+  @@index([tenantId, status, queueName])
+  @@index([tenantId, companyId, status, createdAt])
+  @@map("processing_job_runs")
+}
+
+model DocumentValidationRun {
+  id                      String            @id @default(uuid()) @db.Uuid
+  tenantId                String            @map("tenant_id") @db.Uuid
+  companyId               String            @map("company_id") @db.Uuid
+  documentId              String            @map("document_id") @db.Uuid
+  rulesetVersion          String            @default("2026.12.1") @map("ruleset_version") @db.VarChar(24)
+  documentCategory        DocumentCategory  @default(OTHER) @map("document_category")
+  outcome                 ValidationOutcome @default(FAILED)
+  eligibleForJournalEntry Boolean           @default(false) @map("eligible_for_journal_entry")
+  requiresHumanApproval   Boolean           @default(true) @map("requires_human_approval")
+  despatchMatchingScope   String            @default("NOT_APPLICABLE") @map("despatch_matching_scope") @db.VarChar(32)
+  errorCount              Int               @default(0) @map("error_count")
+  warningCount            Int               @default(0) @map("warning_count")
+  findingsJson            Json              @default("[]") @map("findings_json")
+  reconciliationJson      Json              @default("{}") @map("reconciliation_json")
+  duplicatesJson          Json              @default("[]") @map("duplicates_json")
+  correlationId           String            @map("correlation_id") @db.VarChar(128)
+  validatedByUserId       String?           @map("validated_by_user_id") @db.Uuid
+  createdAt               DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, companyId, documentId, createdAt])
+  @@index([tenantId, outcome])
+  @@map("document_validation_runs")
+}
+
+model DocumentFieldState {
+  id                   String                @id @default(uuid()) @db.Uuid
+  tenantId             String                @map("tenant_id") @db.Uuid
+  companyId            String                @map("company_id") @db.Uuid
+  documentId           String                @map("document_id") @db.Uuid
+  fieldName            String                @map("field_name") @db.VarChar(64)
+  sourceValue          String?               @map("source_value") @db.Text
+  sourceConfidence     Decimal               @default(0.0000) @map("source_confidence") @db.Decimal(5, 4)
+  sourceExtractor      String                @map("source_extractor") @db.VarChar(64)
+  sourceTier           Int                   @map("source_tier")
+  sourceLocationJson   Json                  @default("{}") @map("source_location_json")
+  ocrCandidatesJson    Json                  @default("[]") @map("ocr_candidates_json")
+  hasOcrConflict       Boolean               @default(false) @map("has_ocr_conflict")
+  suggestedValue       String?               @map("suggested_value") @db.Text
+  suggestionReasonCode String?               @map("suggestion_reason_code") @db.VarChar(80)
+  userCorrectedValue   String?               @map("user_corrected_value") @db.Text
+  correctedByUserId    String?               @map("corrected_by_user_id") @db.Uuid
+  correctedAt          DateTime?             @map("corrected_at") @db.Timestamptz(6)
+  correctionReason     String?               @map("correction_reason") @db.VarChar(300)
+  conflictResolved     Boolean               @default(false) @map("conflict_resolved")
+  effectiveValue       String?               @map("effective_value") @db.Text
+  validationStatus     FieldValidationStatus @default(VALID) @map("validation_status")
+  ruleCodesJson        Json                  @default("[]") @map("rule_codes_json")
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, documentId, fieldName])
+  @@index([tenantId, companyId, documentId])
+  @@map("document_field_states")
+}
+
+model DuplicateResolutionDecision {
+  id                String                    @id @default(uuid()) @db.Uuid
+  tenantId          String                    @map("tenant_id") @db.Uuid
+  companyId         String                    @map("company_id") @db.Uuid
+  documentId        String                    @map("document_id") @db.Uuid
+  matchedDocumentId String                    @map("matched_document_id") @db.Uuid
+  action            DuplicateResolutionAction
+  reason            String                    @db.VarChar(300)
+  decidedByUserId   String                    @map("decided_by_user_id") @db.Uuid
+  correlationId     String                    @map("correlation_id") @db.VarChar(128)
+  createdAt         DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, documentId, matchedDocumentId])
+  @@index([tenantId, companyId, documentId])
+  @@map("duplicate_resolution_decisions")
+}
+
+model CompanyAccountingSettings {
+  id                                   String            @id @default(uuid()) @db.Uuid
+  tenantId                             String            @map("tenant_id") @db.Uuid
+  companyId                            String            @unique @map("company_id") @db.Uuid
+  supplierParentAccountCode            String            @default("320.01") @map("supplier_parent_account_code") @db.VarChar(32)
+  customerParentAccountCode            String            @default("120.01") @map("customer_parent_account_code") @db.VarChar(32)
+  counterpartyCodeStrategy             String            @default("SEQUENTIAL_NUMERIC") @map("counterparty_code_strategy") @db.VarChar(32)
+  counterpartyCodeDigits               Int               @default(3) @map("counterparty_code_digits")
+  defaultCashAccountCode               String            @default("100.01") @map("default_cash_account_code") @db.VarChar(32)
+  defaultBankAccountCode               String            @default("102.01") @map("default_bank_account_code") @db.VarChar(32)
+  defaultPurchaseVatAccountsJson       Json              @default("{}") @map("default_purchase_vat_accounts_json")
+  defaultSalesVatAccountsJson          Json              @default("{}") @map("default_sales_vat_accounts_json")
+  defaultWithholdingPayableAccountCode String            @default("360.02") @map("default_withholding_payable_account_code") @db.VarChar(32)
+  defaultSalesReturnAccountCode        String            @default("610.01") @map("default_sales_return_account_code") @db.VarChar(32)
+  returnPurchaseVatMode                String            @default("391_ILAVE") @map("return_purchase_vat_mode") @db.VarChar(24)
+  unmatchedAccountBehavior             String            @default("REQUIRE_MANUAL_SELECTION") @map("unmatched_account_behavior") @db.VarChar(32)
+  smmmSignoffStatus                    SmmmSignoffStatus @default(PENDING_SMMM_APPROVAL) @map("smmm_signoff_status")
+  updatedByUserId                      String?           @map("updated_by_user_id") @db.Uuid
+  createdAt                            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId])
+  @@index([tenantId])
+  @@map("company_accounting_settings")
+}
+
+model ChartOfAccountsEntry {
+  id                     String        @id @default(uuid()) @db.Uuid
+  tenantId               String        @map("tenant_id") @db.Uuid
+  companyId              String        @map("company_id") @db.Uuid
+  code                   String        @db.VarChar(32)
+  name                   String        @db.VarChar(200)
+  accountClass           Int           @map("account_class")
+  accountType            AccountType   @map("account_type")
+  parentCode             String?       @map("parent_code") @db.VarChar(32)
+  level                  Int           @default(1)
+  isPostable             Boolean       @default(true) @map("is_postable")
+  isActive               Boolean       @default(true) @map("is_active")
+  validFromPeriodYm      String        @default("2026-01") @map("valid_from_period_ym") @db.Char(7)
+  validToPeriodYm        String?       @map("valid_to_period_ym") @db.Char(7)
+  source                 AccountSource @default(TENANT_CUSTOM)
+  isCustomized           Boolean       @default(false) @map("is_customized")
+  defaultTemplateVersion String?       @map("default_template_version") @db.VarChar(32)
+  defaultTemplateCode    String?       @map("default_template_code") @db.VarChar(32)
+  currency               String        @default("TRY") @db.Char(3)
+  createdByUserId        String?       @map("created_by_user_id") @db.Uuid
+  updatedByUserId        String?       @map("updated_by_user_id") @db.Uuid
+  createdAt              DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, code])
+  @@index([tenantId, companyId, accountClass])
+  @@index([tenantId, companyId, isActive])
+  @@map("chart_of_accounts_entries")
+}
+
+model CounterpartyCard {
+  id              String           @id @default(uuid()) @db.Uuid
+  tenantId        String           @map("tenant_id") @db.Uuid
+  companyId       String           @map("company_id") @db.Uuid
+  taxNumber       String           @map("tax_number") @db.VarChar(11)
+  legalName       String           @map("legal_name") @db.VarChar(200)
+  role            CounterpartyRole @default(SUPPLIER)
+  accountCode     String           @map("account_code") @db.VarChar(32)
+  isActive        Boolean          @default(true) @map("is_active")
+  createdByUserId String?          @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, taxNumber, role])
+  @@index([tenantId, companyId, taxNumber])
+  @@index([tenantId, companyId, accountCode])
+  @@map("counterparty_cards")
+}
+
+model ItemCard {
+  id                  String   @id @default(uuid()) @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  companyId           String   @map("company_id") @db.Uuid
+  itemCode            String   @map("item_code") @db.VarChar(64)
+  itemName            String   @map("item_name") @db.VarChar(200)
+  itemKind            ItemKind @map("item_kind")
+  unitCode            String   @map("unit_code") @db.VarChar(16)
+  defaultVatRate      Decimal  @map("default_vat_rate") @db.Decimal(5, 2)
+  purchaseAccountCode String?  @map("purchase_account_code") @db.VarChar(32)
+  salesAccountCode    String?  @map("sales_account_code") @db.VarChar(32)
+  aliasesJson         Json     @default("[]") @map("aliases_json")
+  isActive            Boolean  @default(true) @map("is_active")
+  createdByUserId     String?  @map("created_by_user_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, itemCode])
+  @@index([tenantId, companyId, isActive])
+  @@map("item_cards")
+}
+
+model AccountingRule {
+  id                    String               @id @default(uuid()) @db.Uuid
+  tenantId              String               @map("tenant_id") @db.Uuid
+  companyId             String               @map("company_id") @db.Uuid
+  ruleType              AccountingRuleType   @map("rule_type")
+  currentVersionNumber  Int                  @default(1) @map("current_version_number")
+  publishedVersionId    String?              @map("published_version_id") @db.Uuid
+  status                AccountingRuleStatus @default(DRAFT)
+  createdByUserId       String               @map("created_by_user_id") @db.Uuid
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company  Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  versions AccountingRuleVersion[]
+
+  @@index([tenantId, companyId, status])
+  @@map("accounting_rules")
+}
+
+model AccountingRuleVersion {
+  id                String               @id @default(uuid()) @db.Uuid
+  tenantId          String               @map("tenant_id") @db.Uuid
+  companyId         String               @map("company_id") @db.Uuid
+  ruleId            String               @map("rule_id") @db.Uuid
+  versionNumber     Int                  @map("version_number")
+  status            AccountingRuleStatus @default(DRAFT)
+  name              String               @db.VarChar(160)
+  description       String?              @db.VarChar(500)
+  ruleType          AccountingRuleType   @map("rule_type")
+  priority          Int                  @default(100)
+  effectiveFrom     String               @map("effective_from") @db.Char(10)
+  effectiveTo       String?              @map("effective_to") @db.Char(10)
+  conditionsJson    Json                 @default("{}") @map("conditions_json")
+  actionsJson       Json                 @default("{}") @map("actions_json")
+  changeReason      String               @map("change_reason") @db.VarChar(300)
+  smmmSignoffStatus SmmmSignoffStatus    @default(PENDING_SMMM_APPROVAL) @map("smmm_signoff_status")
+  createdByUserId   String               @map("created_by_user_id") @db.Uuid
+  approvedByUserId  String?              @map("approved_by_user_id") @db.Uuid
+  approvedAt        DateTime?            @map("approved_at") @db.Timestamptz(6)
+  approvalNote      String?              @map("approval_note") @db.VarChar(300)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  rule    AccountingRule @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, ruleId, versionNumber])
+  @@index([tenantId, companyId, status, priority])
+  @@map("accounting_rule_versions")
+}
+
+model ApprovedAccountCorrection {
+  id                  String           @id @default(uuid()) @db.Uuid
+  tenantId            String           @map("tenant_id") @db.Uuid
+  companyId           String           @map("company_id") @db.Uuid
+  documentId          String           @map("document_id") @db.VarChar(128)
+  lineNumber          Int              @default(1) @map("line_number")
+  documentCategory    DocumentCategory @map("document_category")
+  invoiceDirection    InvoiceDirection @map("invoice_direction")
+  supplierTaxNumber   String?          @map("supplier_tax_number") @db.VarChar(11)
+  descriptionSample   String           @map("description_sample") @db.VarChar(300)
+  selectedAccountCode String           @map("selected_account_code") @db.VarChar(32)
+  previousAccountCode String?          @map("previous_account_code") @db.VarChar(32)
+  vatRate             Decimal?         @map("vat_rate") @db.Decimal(5, 2)
+  lineAmount          Decimal?         @map("line_amount") @db.Decimal(18, 2)
+  reason              String           @db.VarChar(300)
+  approvedByUserId    String           @map("approved_by_user_id") @db.Uuid
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, companyId, supplierTaxNumber])
+  @@index([tenantId, companyId, createdAt])
+  @@map("approved_account_corrections")
+}
+
+model RuleSuggestion {
+  id                     String               @id @default(uuid()) @db.Uuid
+  tenantId               String               @map("tenant_id") @db.Uuid
+  companyId              String               @map("company_id") @db.Uuid
+  fingerprint            String               @db.VarChar(160)
+  status                 RuleSuggestionStatus @default(PENDING_REVIEW)
+  autoCreatedRule        Boolean              @default(false) @map("auto_created_rule")
+  suggestedRuleType      AccountingRuleType   @map("suggested_rule_type")
+  suggestedName          String               @map("suggested_name") @db.VarChar(160)
+  suggestedConditionsJson Json                @default("{}") @map("suggested_conditions_json")
+  suggestedActionsJson   Json                 @default("{}") @map("suggested_actions_json")
+  evidenceCount          Int                  @map("evidence_count")
+  consistencyRatio       Decimal              @map("consistency_ratio") @db.Decimal(5, 4)
+  evidenceDocumentIdsJson Json                @default("[]") @map("evidence_document_ids_json")
+  explanationTr          String               @map("explanation_tr") @db.VarChar(500)
+  decidedByUserId        String?              @map("decided_by_user_id") @db.Uuid
+  decidedAt              DateTime?            @map("decided_at") @db.Timestamptz(6)
+  decisionReason         String?              @map("decision_reason") @db.VarChar(300)
+  createdDraftRuleId     String?              @map("created_draft_rule_id") @db.Uuid
+  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, fingerprint])
+  @@index([tenantId, companyId, status])
+  @@map("rule_suggestions")
+}
+
+model JournalDraft {
+  id                          String             @id @default(uuid()) @db.Uuid
+  tenantId                    String             @map("tenant_id") @db.Uuid
+  companyId                   String             @map("company_id") @db.Uuid
+  documentId                  String             @map("document_id") @db.Uuid
+  recordType                  RecordDraftType    @default(JOURNAL_ENTRY) @map("record_type")
+  status                      JournalDraftStatus @default(DRAFT)
+  revisionNumber              Int                @default(1) @map("revision_number")
+  supersedesDraftId           String?            @map("supersedes_draft_id") @db.Uuid
+  isLatestRevision            Boolean            @default(true) @map("is_latest_revision")
+  version                     Int                @default(1)
+  idempotencyKey              String?            @map("idempotency_key") @db.VarChar(256)
+  documentNumber              String             @map("document_number") @db.VarChar(64)
+  issueDate                   String             @map("issue_date") @db.Char(10)
+  fiscalPeriodYm              String             @map("fiscal_period_ym") @db.Char(7)
+  documentCategory            DocumentCategory   @map("document_category")
+  invoiceDirection            InvoiceDirection   @map("invoice_direction")
+  currency                    String             @default("TRY") @db.Char(3)
+  description                 String             @db.VarChar(300)
+  totalDebit                  Decimal            @default(0.00) @map("total_debit") @db.Decimal(18, 2)
+  totalCredit                 Decimal            @default(0.00) @map("total_credit") @db.Decimal(18, 2)
+  balanceDifference           Decimal            @default(0.00) @map("balance_difference") @db.Decimal(18, 2)
+  isBalanced                  Boolean            @default(false) @map("is_balanced")
+  overallConfidence           Decimal            @default(0.0000) @map("overall_confidence") @db.Decimal(5, 4)
+  reconciliationOutcome       ValidationOutcome  @default(NEEDS_REVIEW) @map("reconciliation_outcome")
+  requiresHumanApproval       Boolean            @default(true) @map("requires_human_approval")
+  reviewFlagsJson             Json               @default("[]") @map("review_flags_json")
+  typedPayloadJson            Json?              @map("typed_payload_json")
+  snapshotHash                String             @map("snapshot_hash") @db.Char(64)
+  createdByUserId             String             @map("created_by_user_id") @db.Uuid
+  updatedByUserId             String             @map("updated_by_user_id") @db.Uuid
+  approvedByUserId            String?            @map("approved_by_user_id") @db.Uuid
+  approvedAt                  DateTime?          @map("approved_at") @db.Timestamptz(6)
+  approvalReason              String?            @map("approval_reason") @db.VarChar(300)
+  rejectedByUserId            String?            @map("rejected_by_user_id") @db.Uuid
+  rejectedAt                  DateTime?          @map("rejected_at") @db.Timestamptz(6)
+  rejectionReason             String?            @map("rejection_reason") @db.VarChar(300)
+  exportedAt                  DateTime?          @map("exported_at") @db.Timestamptz(6)
+  exportedByUserId            String?            @map("exported_by_user_id") @db.Uuid
+  exportBatchId               String?            @map("export_batch_id") @db.Uuid
+  exportedWarningAcknowledged Boolean            @default(false) @map("exported_warning_acknowledged")
+  createdAt                   DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant    Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company   Company                @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  lines     JournalDraftLine[]
+  revisions JournalDraftRevision[]
+  comments  JournalDraftComment[]
+
+  @@unique([tenantId, companyId, idempotencyKey])
+  @@index([tenantId, companyId, documentId, recordType])
+  @@index([tenantId, companyId, status])
+  @@index([tenantId, companyId, status, createdAt, id])
+  @@index([tenantId, companyId, createdAt, id])
+  @@index([tenantId, companyId, issueDate, status])
+  @@map("journal_drafts")
+}
+
+model JournalDraftLine {
+  id                       String   @id @default(uuid()) @db.Uuid
+  tenantId                 String   @map("tenant_id") @db.Uuid
+  companyId                String   @map("company_id") @db.Uuid
+  draftId                  String   @map("draft_id") @db.Uuid
+  lineNumber               Int      @map("line_number")
+  accountCode              String?  @map("account_code") @db.VarChar(32)
+  accountName              String   @map("account_name") @db.VarChar(200)
+  description              String   @db.VarChar(300)
+  debit                    Decimal  @default(0.00) @db.Decimal(18, 2)
+  credit                   Decimal  @default(0.00) @db.Decimal(18, 2)
+  currency                 String   @default("TRY") @db.Char(3)
+  sourceDocumentId         String   @map("source_document_id") @db.VarChar(128)
+  sourceDocumentLineNumber Int?     @map("source_document_line_number")
+  sourceField              String   @map("source_field") @db.VarChar(120)
+  sourceFieldRef           String?  @map("source_field_ref") @db.VarChar(256)
+  mappingSource            String   @map("mapping_source") @db.VarChar(32)
+  appliedRuleId            String?  @map("applied_rule_id") @db.Uuid
+  appliedRuleVersionId     String?  @map("applied_rule_version_id") @db.Uuid
+  appliedRuleVersionNumber Int?     @map("applied_rule_version_number")
+  appliedRuleName          String?  @map("applied_rule_name") @db.VarChar(160)
+  ruleTrace                String   @map("rule_trace") @db.VarChar(300)
+  confidence               Decimal  @default(1.0000) @db.Decimal(5, 4)
+  requiresManualReview     Boolean  @default(false) @map("requires_manual_review")
+
+  tenant  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  draft   JournalDraft @relation(fields: [draftId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, draftId, lineNumber])
+  @@index([tenantId, companyId, draftId])
+  @@map("journal_draft_lines")
+}
+
+model JournalDraftRevision {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  tenantId           String                  @map("tenant_id") @db.Uuid
+  companyId          String                  @map("company_id") @db.Uuid
+  draftId            String                  @map("draft_id") @db.Uuid
+  actionType         JournalDraftActionType  @map("action_type")
+  versionBefore      Int                     @map("version_before")
+  versionAfter       Int                     @map("version_after")
+  statusBefore       JournalDraftStatus?     @map("status_before")
+  statusAfter        JournalDraftStatus      @map("status_after")
+  beforeSnapshotHash String?                 @map("before_snapshot_hash") @db.Char(64)
+  afterSnapshotHash  String                  @map("after_snapshot_hash") @db.Char(64)
+  beforeSnapshotJson Json?                   @map("before_snapshot_json")
+  afterSnapshotJson  Json                    @map("after_snapshot_json")
+  reason             String                  @db.VarChar(300)
+  actorUserId        String                  @map("actor_user_id") @db.Uuid
+  actorRole          String                  @map("actor_role") @db.VarChar(32)
+  correlationId      String                  @map("correlation_id") @db.VarChar(128)
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  draft   JournalDraft @relation(fields: [draftId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, companyId, draftId, createdAt])
+  @@map("journal_draft_revisions")
+}
+
+model JournalDraftComment {
+  id           String               @id @default(uuid()) @db.Uuid
+  tenantId     String               @map("tenant_id") @db.Uuid
+  companyId    String               @map("company_id") @db.Uuid
+  draftId      String               @map("draft_id") @db.Uuid
+  category     DraftCommentCategory @default(REVIEW_NOTE)
+  body         String               @db.VarChar(500)
+  authorUserId String               @map("author_user_id") @db.Uuid
+  authorRole   String               @map("author_role") @db.VarChar(32)
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  draft   JournalDraft @relation(fields: [draftId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, companyId, draftId, createdAt])
+  @@map("journal_draft_comments")
+}
+
+// ============================================================================
+// FAZ-11: Dışa Aktarma İşleri, Manifestler, Entegrasyon Kimlikleri & Hata Kuyruğu
+// ============================================================================
+
+enum ExportJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  IMPORT_CONFIRMED
+  EXPIRED_PURGED
+}
+
+enum ExportFileFormat {
+  XLSX
+  CSV
+}
+
+enum ExportEncoding {
+  UTF8_BOM
+  WINDOWS_1254
+  OOXML_UTF8
+}
+
+enum IntegrationCredentialStatus {
+  ACTIVE
+  ROTATING
+  REVOKED
+}
+
+enum IntegrationBatchStatus {
+  COMPLETED
+  PARTIAL_FAILED
+  FAILED
+  BLOCKED_UNVERIFIED_CONTRACT
+}
+
+enum IntegrationErrorQueueStatus {
+  PENDING_RETRY
+  RETRIED_SUCCEEDED
+  DEAD_LETTERED
+  RESOLVED_MANUALLY
+}
+
+model ExportJob {
+  id                     String           @id @default(uuid()) @db.Uuid
+  tenantId               String           @map("tenant_id") @db.Uuid
+  companyId              String           @map("company_id") @db.Uuid
+  profileCode            String           @map("profile_code") @db.VarChar(64)
+  templateVersion        String           @map("template_version") @db.VarChar(64)
+  fileFormat             ExportFileFormat @map("file_format")
+  encoding               ExportEncoding
+  status                 ExportJobStatus  @default(QUEUED)
+  executionMode          String           @map("execution_mode") @db.VarChar(16)
+  idempotencyKey         String?          @map("idempotency_key") @db.VarChar(256)
+  filterJson             Json             @default("{}") @map("filter_json")
+  storageBucket          String?          @map("storage_bucket") @db.VarChar(128)
+  storageObjectKey       String?          @map("storage_object_key") @db.VarChar(512)
+  safeFileName           String?          @map("safe_file_name") @db.VarChar(160)
+  contentType            String?          @map("content_type") @db.VarChar(128)
+  fileSizeBytes          Int              @default(0) @map("file_size_bytes")
+  fileSha256             String?          @map("file_sha256") @db.Char(64)
+  manifestSha256         String?          @map("manifest_sha256") @db.Char(64)
+  manifestJson           Json?            @map("manifest_json")
+  journalCount           Int              @default(0) @map("journal_count")
+  rowCount               Int              @default(0) @map("row_count")
+  totalDebit             Decimal          @default(0.00) @map("total_debit") @db.Decimal(18, 2)
+  totalCredit            Decimal          @default(0.00) @map("total_credit") @db.Decimal(18, 2)
+  totalVatDebit          Decimal          @default(0.00) @map("total_vat_debit") @db.Decimal(18, 2)
+  totalVatCredit         Decimal          @default(0.00) @map("total_vat_credit") @db.Decimal(18, 2)
+  errorCode              String?          @map("error_code") @db.VarChar(64)
+  errorMessage           String?          @map("error_message") @db.VarChar(500)
+  createdByUserId        String           @map("created_by_user_id") @db.Uuid
+  createdByRole          String           @map("created_by_role") @db.VarChar(32)
+  importConfirmedByUserId String?         @map("import_confirmed_by_user_id") @db.Uuid
+  importConfirmedAt      DateTime?        @map("import_confirmed_at") @db.Timestamptz(6)
+  importConfirmNote      String?          @map("import_confirm_note") @db.VarChar(300)
+  targetApplicationName  String?          @map("target_application_name") @db.VarChar(120)
+  retentionExpiresAt     DateTime         @map("retention_expires_at") @db.Timestamptz(6)
+  purgedAt               DateTime?        @map("purged_at") @db.Timestamptz(6)
+  completedAt            DateTime?        @map("completed_at") @db.Timestamptz(6)
+  createdAt              DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  items   ExportJobItem[]
+
+  @@unique([tenantId, companyId, idempotencyKey])
+  @@index([tenantId, companyId, status, createdAt])
+  @@index([tenantId, companyId, createdAt, id])
+  @@index([retentionExpiresAt])
+  @@map("export_jobs")
+}
+
+model ExportJobItem {
+  id                  String   @id @default(uuid()) @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  companyId           String   @map("company_id") @db.Uuid
+  exportJobId         String   @map("export_job_id") @db.Uuid
+  draftId             String   @map("draft_id") @db.Uuid
+  documentId          String   @map("document_id") @db.Uuid
+  draftVersion        Int      @map("draft_version")
+  draftRevisionNumber Int      @map("draft_revision_number")
+  draftSnapshotHash   String   @map("draft_snapshot_hash") @db.Char(64)
+  journalGroupNo      String   @map("journal_group_no") @db.VarChar(64)
+  lineCount           Int      @map("line_count")
+  totalDebit          Decimal  @default(0.00) @map("total_debit") @db.Decimal(18, 2)
+  totalCredit         Decimal  @default(0.00) @map("total_credit") @db.Decimal(18, 2)
+  currency            String   @default("TRY") @db.Char(3)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  exportJob ExportJob @relation(fields: [exportJobId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, exportJobId, draftId])
+  @@index([tenantId, companyId, exportJobId])
+  @@map("export_job_items")
+}
+
+model IntegrationCredential {
+  id                  String                      @id @default(uuid()) @db.Uuid
+  tenantId            String                      @map("tenant_id") @db.Uuid
+  companyId           String                      @map("company_id") @db.Uuid
+  providerCode        String                      @map("provider_code") @db.VarChar(48)
+  displayName         String                      @map("display_name") @db.VarChar(120)
+  endpointBaseUrl     String                      @map("endpoint_base_url") @db.VarChar(300)
+  clientId            String                      @map("client_id") @db.VarChar(128)
+  secretCiphertext    String                      @map("secret_ciphertext") @db.Text
+  secretKeyVersion    Int                         @default(1) @map("secret_key_version")
+  secretFingerprint   String                      @map("secret_fingerprint") @db.Char(64)
+  allowedScopesJson   Json                        @default("[]") @map("allowed_scopes_json")
+  status              IntegrationCredentialStatus @default(ACTIVE)
+  createdByUserId     String                      @map("created_by_user_id") @db.Uuid
+  rotatedAt           DateTime?                   @map("rotated_at") @db.Timestamptz(6)
+  revokedAt           DateTime?                   @map("revoked_at") @db.Timestamptz(6)
+  createdAt           DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, companyId, providerCode, status])
+  @@map("integration_credentials")
+}
+
+model IntegrationDispatchBatch {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  tenantId            String                 @map("tenant_id") @db.Uuid
+  companyId           String                 @map("company_id") @db.Uuid
+  providerCode        String                 @map("provider_code") @db.VarChar(48)
+  credentialId        String                 @map("credential_id") @db.Uuid
+  exportJobId         String?                @map("export_job_id") @db.Uuid
+  idempotencyKey      String?                @map("idempotency_key") @db.VarChar(256)
+  status              IntegrationBatchStatus
+  totalRequested      Int                    @default(0) @map("total_requested")
+  succeededCount      Int                    @default(0) @map("succeeded_count")
+  failedCount         Int                    @default(0) @map("failed_count")
+  reconciledDebit     Decimal                @default(0.00) @map("reconciled_debit") @db.Decimal(18, 2)
+  reconciledCredit    Decimal                @default(0.00) @map("reconciled_credit") @db.Decimal(18, 2)
+  tokenRefreshCount   Int                    @default(0) @map("token_refresh_count")
+  reportJson          Json                   @default("{}") @map("report_json")
+  createdByUserId     String                 @map("created_by_user_id") @db.Uuid
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, companyId, idempotencyKey])
+  @@index([tenantId, companyId, providerCode, createdAt])
+  @@map("integration_dispatch_batches")
+}
+
+model IntegrationErrorQueueItem {
+  id                String                      @id @default(uuid()) @db.Uuid
+  tenantId          String                      @map("tenant_id") @db.Uuid
+  companyId         String                      @map("company_id") @db.Uuid
+  batchId           String                      @map("batch_id") @db.Uuid
+  providerCode      String                      @map("provider_code") @db.VarChar(48)
+  credentialId      String                      @map("credential_id") @db.Uuid
+  draftId           String                      @map("draft_id") @db.Uuid
+  errorCode         String                      @map("error_code") @db.VarChar(64)
+  errorMessage      String                      @map("error_message") @db.VarChar(500)
+  retryable         Boolean                     @default(true)
+  attemptCount      Int                         @default(1) @map("attempt_count")
+  maxAttempts       Int                         @default(3) @map("max_attempts")
+  status            IntegrationErrorQueueStatus @default(PENDING_RETRY)
+  lastAttemptAt     DateTime                    @default(now()) @map("last_attempt_at") @db.Timestamptz(6)
+  resolvedAt        DateTime?                   @map("resolved_at") @db.Timestamptz(6)
+  createdAt         DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, companyId, status, createdAt])
+  @@map("integration_error_queue")
 }

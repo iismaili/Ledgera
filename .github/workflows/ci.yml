@@ -33,6 +33,9 @@ jobs:
       - name: Verify synthetic fixtures integrity
         run: python3 -I tools/generate_synthetic_fixtures.py --check
 
+      - name: Verify GİB UBL-TR 1.2 schema and schematron compliance
+        run: python3 -I tools/validate_gib_ubl.py
+
       - name: Verify no .env or real document files tracked
         run: |
           if git ls-files | grep -E '(^|/)(\.env(\..+)?$|real-documents/|musteri-belgeleri/|\.(pem|key|p12|pfx|bak|dump)$)' | grep -v '^\.env\.example$'; then
@@ -97,6 +100,18 @@ jobs:
       - name: API latency smoke test (p95 <= 300 ms)
         run: pnpm smoke:latency
 
+      - name: Verify live API security headers, CORS, CSP report, status & security.txt
+        run: pnpm security:headers
+
+      - name: Verify production IaC, Dockerfiles, observability & CD readiness
+        run: pnpm ops:verify
+
+      - name: Run synthetic encrypted backup/restore DR drill
+        run: pnpm dr:drill
+
+      - name: Verify CycloneDX SBOM & dependency license allowlist
+        run: pnpm sbom:check
+
       - name: Dependency vulnerability scan (high/critical)
         run: pnpm audit --audit-level=high
 
@@ -158,3 +173,74 @@ jobs:
 
       - name: Run Lighthouse CI assertions
         run: npx --yes @lhci/cli@0.14.0 autorun --config=./lighthouserc.json
+
+  security-sast-container-dast:
+    name: SAST (Semgrep), Container/IaC (Trivy) & DAST (OWASP ZAP Baseline)
+    runs-on: ubuntu-24.04
+    needs: [node-quality-and-build, python-worker]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Semgrep SAST (TypeScript, Next.js & Python security rules)
+        uses: returntocorp/semgrep-action@v1
+        with:
+          config: >-
+            p/typescript
+            p/python
+            p/owasp-top-ten
+            p/security-audit
+
+      - name: Trivy IaC & Dockerfile misconfiguration scan (high/critical)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'config'
+          scan-ref: '.'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+
+      - name: Build Python worker container for Trivy image scan
+        run: docker build -t ledgera-worker:ci-scan apps/worker
+
+      - name: Trivy container image vulnerability scan (high/critical)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'ledgera-worker:ci-scan'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
+
+      - name: Setup pnpm & Node.js for local DAST target
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Build API for OWASP ZAP Baseline DAST scan
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm db:generate
+          pnpm --filter @ledgera/api... build
+
+      - name: Start ephemeral API server for ZAP Baseline
+        run: |
+          node -e "import('./apps/api/dist/app.factory.js').then(async ({createApiApp}) => { const app = await createApiApp({ enableHsts: true }); await app.listen(4013, '0.0.0.0'); console.log('DAST_TARGET_READY'); })" > /tmp/dast-api.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4013/api/v1/health/live > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/dast-api.log
+          exit 1
+
+      - name: OWASP ZAP Baseline DAST scan against API
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: 'http://127.0.0.1:4013/api/v1/health/live'
+          rules_file_name: '.zap/rules.tsv'
+          cmd_options: '-a -j'

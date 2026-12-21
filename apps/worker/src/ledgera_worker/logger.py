@@ -19,6 +19,8 @@ SENSITIVE_KEY_RE = re.compile(
 ALLOWED_META_KEYS = frozenset(
     {
         "correlationId",
+        "traceId",
+        "spanId",
         "tenantId",
         "companyId",
         "actorUserId",
@@ -31,11 +33,30 @@ ALLOWED_META_KEYS = frozenset(
         "errorCode",
         "component",
         "version",
+        "tier",
+        "cacheHit",
+        "aiCallCount",
+        "aiInputUnits",
+        "aiOutputUnits",
+        "estimatedCostUsd",
+        "circuitState",
+        "reasonCode",
+        "queueDepth",
+        "fallbackUsed",
+        "status",
+        "alertSeverity",
     }
 )
 
 INLINE_PATTERNS = (
     re.compile(r"Bearer\s+[A-Za-z0-9._~+/-]+=*", re.IGNORECASE),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
+    re.compile(r"\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b"),
+    re.compile(r"\b(?:AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35})\b"),
+    re.compile(
+        r"(?:__Host-ledgera_sid|ledgera_sid|__Host-ledgera_session|ledgera_session|session_token|password|api_key)=[^;\s&]+",
+        re.IGNORECASE,
+    ),
     re.compile(r"TR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b", re.IGNORECASE),
     re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
     re.compile(r"(?:postgres(?:ql)?|redis|amqps?)://[^:\s]+:[^@\s]+@", re.IGNORECASE),

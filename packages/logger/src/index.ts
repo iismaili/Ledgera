@@ -12,6 +12,8 @@ const SENSITIVE_KEY_RE =
 
 const ALLOWED_META_KEYS = new Set([
   'correlationId',
+  'traceId',
+  'spanId',
   'tenantId',
   'companyId',
   'actorUserId',
@@ -29,10 +31,18 @@ const ALLOWED_META_KEYS = new Set([
   'attempt',
   'component',
   'version',
+  'alertSeverity',
+  'outcome',
+  'violatedDirective',
+  'budgetUtilizationPct',
 ]);
 
 const INLINE_SECRET_PATTERNS: ReadonlyArray<RegExp> = [
   /Bearer\s+[A-Za-z0-9._~+/-]+=*/gi,
+  /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+  /\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g,
+  /\b(?:AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35})\b/g,
+  /(?:__Host-ledgera_sid|ledgera_sid|__Host-ledgera_session|ledgera_session|session_token|password|api_key)=[^;\s&]+/gi,
   /TR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b/gi,
   /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
   /(?:postgres(?:ql)?|redis|amqps?):\/\/[^:\s]+:[^@\s]+@/gi,

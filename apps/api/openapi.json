@@ -74,11 +74,3219 @@
           "health"
         ]
       }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kimlik doğrulama ve sunucu taraflı oturum başlatma",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "AuthController_getMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Aktif oturum, tenant ve firma yetki bağlamını döner",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "operationId": "AuthController_listSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kullanıcının aktif oturumlarını listeler",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Aktif oturumu sunucuda anında iptal eder ve çerezi temizler",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout-all": {
+      "post": {
+        "operationId": "AuthController_logoutAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kullanıcının tüm cihazlardaki oturumlarını iptal eder",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/switch-company": {
+      "post": {
+        "operationId": "AuthController_switchCompany",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Üyelik doğrulamalı aktif firma bağlamı değişimi",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/setup": {
+      "post": {
+        "operationId": "AuthController_setupMfa",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "TOTP MFA kurulumunu başlatır ve tek seferlik kurtarma kodları üretir",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/verify": {
+      "post": {
+        "operationId": "AuthController_verifyMfa",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "TOTP veya kurtarma koduyla MFA doğrular ve oturumu döndürür (rotation)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/disable": {
+      "post": {
+        "operationId": "AuthController_disableMfa",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Step-up doğrulama ile MFA devre dışı bırakma",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/step-up": {
+      "post": {
+        "operationId": "AuthController_verifyStepUp",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kritik eylemler için 15 dakikalık step-up yeniden doğrulama",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password-reset/request": {
+      "post": {
+        "operationId": "AuthController_requestPasswordReset",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Anti-enumeration parola sıfırlama talebi (15 dk tek kullanımlık token)",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password-reset/confirm": {
+      "post": {
+        "operationId": "AuthController_confirmPasswordReset",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Tek kullanımlık token ile parola sıfırlama ve tüm oturumları iptal",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/invites/accept": {
+      "post": {
+        "operationId": "AuthController_acceptInvite",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "48 saatlik tek kullanımlık davet tokenı ile hesap ve üyelik kabulü",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/tenant/members": {
+      "get": {
+        "operationId": "TenantAdminController_listMembers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Aktif ofis (tenant) üyelerini ve firma rollerini listeler",
+        "tags": [
+          "tenant-admin"
+        ]
+      }
+    },
+    "/api/v1/tenant/invites": {
+      "post": {
+        "operationId": "TenantAdminController_createInvite",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Step-up MFA ile ofise/firmaya kullanıcı davet tokenı üretir",
+        "tags": [
+          "tenant-admin"
+        ]
+      }
+    },
+    "/api/v1/tenant/members/{userId}/role": {
+      "patch": {
+        "operationId": "TenantAdminController_updateMemberRole",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Step-up MFA ile tenant üyesi rolünü günceller",
+        "tags": [
+          "tenant-admin"
+        ]
+      }
+    },
+    "/api/v1/tenant/members/{userId}": {
+      "delete": {
+        "operationId": "TenantAdminController_revokeMember",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Step-up MFA ile tenant üyesinin erişimini ve oturumlarını iptal eder",
+        "tags": [
+          "tenant-admin"
+        ]
+      }
+    },
+    "/api/v1/tenant/companies/{companyId}/memberships": {
+      "post": {
+        "operationId": "TenantAdminController_assignCompanyMembership",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Step-up MFA ile kullanıcıya firma rolü ve onay eşiği atar",
+        "tags": [
+          "tenant-admin"
+        ]
+      }
+    },
+    "/api/v1/tenant/companies/{companyId}/memberships/{userId}": {
+      "delete": {
+        "operationId": "TenantAdminController_revokeCompanyMembership",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Step-up MFA ile kullanıcının firma üyeliğini iptal eder",
+        "tags": [
+          "tenant-admin"
+        ]
+      }
+    },
+    "/api/v1/tenant/quotas": {
+      "get": {
+        "operationId": "TenantAdminController_getQuotaSnapshot",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Tenant ve firma bazlı AI/OCR kota ve harcama durumunu döner",
+        "tags": [
+          "tenant-admin"
+        ]
+      },
+      "patch": {
+        "operationId": "TenantAdminController_updateQuotaPolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Step-up MFA ile tenant AI/OCR kota ve plan limitlerini günceller",
+        "tags": [
+          "tenant-admin"
+        ]
+      }
+    },
+    "/api/v1/tenant/audit-logs": {
+      "get": {
+        "operationId": "TenantAdminController_listTenantAuditLogs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Tenant genelindeki append-only denetim kayıtlarını listeler",
+        "tags": [
+          "tenant-admin"
+        ]
+      }
+    },
+    "/api/v1/tenant/companies/{companyId}/audit-logs": {
+      "get": {
+        "operationId": "TenantAdminController_listCompanyAuditLogs",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Yetkili firma kapsamındaki denetim kayıtlarını listeler (APPROVER)",
+        "tags": [
+          "tenant-admin"
+        ]
+      }
+    },
+    "/api/v1/companies": {
+      "get": {
+        "operationId": "CompanyController_listCompanies",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kullanıcının aktif tenant içinde erişebildiği firmaları listeler",
+        "tags": [
+          "companies"
+        ]
+      },
+      "post": {
+        "operationId": "CompanyController_createCompany",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Aktif ofis (tenant) altında yeni mükellef firma oluşturur",
+        "tags": [
+          "companies"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}": {
+      "get": {
+        "operationId": "CompanyController_getCompanyDetail",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Yetkili firma detayını döner (sunucu tarafı tenant+firma doğrulamalı)",
+        "tags": [
+          "companies"
+        ]
+      },
+      "patch": {
+        "operationId": "CompanyController_updateCompany",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Aktif tenant içindeki firma bilgilerini günceller",
+        "tags": [
+          "companies"
+        ]
+      },
+      "delete": {
+        "operationId": "CompanyController_archiveCompany",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Aktif tenant içindeki firmayı arşivler (legalHold kontrolüyle)",
+        "tags": [
+          "companies"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/files": {
+      "get": {
+        "operationId": "CompanyController_listCompanyFiles",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Yetkili firmanın dosya metadata kayıtlarını listeler",
+        "tags": [
+          "companies"
+        ]
+      },
+      "post": {
+        "operationId": "CompanyController_registerFile",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Yetkili firmaya kapsamlı depolama anahtarıyla dosya metadata kaydı ekler",
+        "tags": [
+          "companies"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/files/{fileId}/access": {
+      "get": {
+        "operationId": "CompanyController_authorizeFileAccess",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Tenant+firma+rol doğrulamalı süreli (<=120 sn) güvenli dosya erişim izni üretir",
+        "tags": [
+          "companies"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/files/{fileId}": {
+      "delete": {
+        "operationId": "CompanyController_deleteFile",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fileId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Aktif tenant içindeki dosya kaydını siler (legalHold korumalı)",
+        "tags": [
+          "companies"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/quota-authorize": {
+      "post": {
+        "operationId": "CompanyController_authorizeCompanyAiQuota",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firma için AI/OCR kota ve günlük maliyet tavanı yetki kontrolü",
+        "tags": [
+          "companies"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/draft-approval-authorize": {
+      "post": {
+        "operationId": "CompanyController_authorizeDraftApproval",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Decimal tutar eşiğiyle fiş onay yetkisi doğrulaması (APPROVER/ACCOUNTANT)",
+        "tags": [
+          "companies"
+        ]
+      }
+    },
+    "/api/v1/kvkk/dsr": {
+      "get": {
+        "operationId": "KvkkDsrController_listRequests",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Aktif ofis (tenant) KVKK m.11 başvuru kayıtlarını listeler",
+        "tags": [
+          "kvkk-dsr"
+        ]
+      }
+    },
+    "/api/v1/kvkk/dsr/export": {
+      "post": {
+        "operationId": "KvkkDsrController_exportSubjectData",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Step-up MFA ve audit iziyle KVKK m.11 ilgili kişi veri dışa aktarımı",
+        "tags": [
+          "kvkk-dsr"
+        ]
+      }
+    },
+    "/api/v1/kvkk/dsr/erasure": {
+      "post": {
+        "operationId": "KvkkDsrController_eraseSubjectData",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Step-up MFA ve audit iziyle KVKK m.11 silme/anonimleştirme (VUK/TTK legalHold korumalı)",
+        "tags": [
+          "kvkk-dsr"
+        ]
+      }
+    },
+    "/api/v1/kvkk/dsr/restrict": {
+      "post": {
+        "operationId": "KvkkDsrController_restrictProcessing",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Step-up MFA ve audit iziyle KVKK m.11 işleme kısıtlama bayrağı",
+        "tags": [
+          "kvkk-dsr"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/uploads/init": {
+      "post": {
+        "operationId": "DocumentsController_initUpload",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Doğrudan private S3 presigned/multipart yükleme oturumu başlatır (dosya baytları API üzerinden geçmez)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/uploads/batch-init": {
+      "post": {
+        "operationId": "DocumentsController_initBatchUpload",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Dosya sayısı limitli (<=20) toplu presigned yükleme oturumu başlatır",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/uploads/{sessionId}/parts/{partNumber}/url": {
+      "post": {
+        "operationId": "DocumentsController_getMultipartPartUrl",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "partNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Multipart yükleme parçası için kısa ömürlü imzalı PUT URL üretir (parça bazlı retry)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/uploads/{sessionId}/complete": {
+      "post": {
+        "operationId": "DocumentsController_completeUpload",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Doğrudan S3 yüklemesini sunucu tarafı checksum, malware tarama, XXE/PDF/ZIP kontrolü ve mükerrer tespitiyle tamamlar",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/uploads/{sessionId}": {
+      "delete": {
+        "operationId": "DocumentsController_abortUpload",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Yarım kalan yükleme oturumunu iptal eder ve staging nesnesini temizler",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents": {
+      "get": {
+        "operationId": "DocumentsController_listDocuments",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Yetkili firmanın belgelerini server-side filtreleme ve keyset cursor pagination ile listeler",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}": {
+      "get": {
+        "operationId": "DocumentsController_getDocumentDetail",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Belge metadata, alt belgeler ve yaşam döngüsü olaylarını döner",
+        "tags": [
+          "documents"
+        ]
+      },
+      "delete": {
+        "operationId": "DocumentsController_softDeleteDocument",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Belgeyi soft-delete eder (legalHold ve retentionUntil korumalı)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/split": {
+      "post": {
+        "operationId": "DocumentsController_splitMultiDocPdf",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Çok belgeli PDF belgesini sayfa sınırlarına göre alt belgelere böler (<=25 sayfa/alt belge)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/download": {
+      "get": {
+        "operationId": "DocumentsController_downloadDocument",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kontrollü streaming belge indirme (Content-Disposition attachment, nosniff, sandbox CSP ve doğrulanmış MIME)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/download-grant": {
+      "get": {
+        "operationId": "DocumentsController_authorizeDownloadGrant",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kısa ömürlü (<=120 sn) imzalı S3 indirme izni üretir",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/lifecycle": {
+      "patch": {
+        "operationId": "DocumentsController_updateLifecycle",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Belgenin legalHold ve retentionUntil yaşam döngüsü politikasını günceller (TENANT_ADMIN + step-up)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/purge": {
+      "post": {
+        "operationId": "DocumentsController_purgeDocument",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Saklama süresi dolmuş veya karantinadaki belgeyi depolamadan kalıcı olarak imha eder",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/backup": {
+      "post": {
+        "operationId": "DocumentsController_createBackup",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Temiz belge için bütünlük doğrulamalı yedek anlık görüntüsü alır",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/restore": {
+      "post": {
+        "operationId": "DocumentsController_restoreFromBackup",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Belgeyi yedek anlık görüntüsünden SHA-256 ve tenant kapsamı doğrulamasıyla geri yükler",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/extract": {
+      "post": {
+        "operationId": "ExtractionController_enqueueExtraction",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "summary": "Belgeyi Kademe 0 önbellek denetimi sonrası RabbitMQ kademeli çıkarım kuyruğuna (idempotent) ekler",
+        "tags": [
+          "extraction"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/extraction": {
+      "get": {
+        "operationId": "ExtractionController_getExtraction",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Belgenin versiyonlu çıkarım sonucunu, alan kaynağı/güven skorlarını ve iş durumunu döner",
+        "tags": [
+          "extraction"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/extraction/result": {
+      "post": {
+        "operationId": "ExtractionController_recordExtractionResult",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Worker kademeli çıkarım çıktısını katı şema doğrulaması ve kota kontrolüyle kaydeder",
+        "tags": [
+          "extraction"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/supplier-profiles": {
+      "get": {
+        "operationId": "ExtractionController_listSupplierProfiles",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firmaya ait onaylı tedarikçi profili ipuçlarını listeler",
+        "tags": [
+          "extraction"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/supplier-profiles/{taxNumber}": {
+      "put": {
+        "operationId": "ExtractionController_upsertSupplierProfile",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taxNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "VKN bazlı onaylı tedarikçi profili ipucu kaydeder (otomatik kesinleştirme daima kapalı)",
+        "tags": [
+          "extraction"
+        ]
+      }
+    },
+    "/api/v1/tenants/current/extraction-metrics": {
+      "get": {
+        "operationId": "ExtractionController_getTenantMetrics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Aktif ofis için kademe dağılımı, önbellek isabeti, AI maliyeti ve kuyruk metriklerini döner",
+        "tags": [
+          "extraction"
+        ]
+      }
+    },
+    "/api/v1/validation/rule-catalog": {
+      "get": {
+        "operationId": "ValidationController_getRuleCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Sürümlenmiş doğrulama kural kataloğunu (kural kimliği, sürüm, açıklanabilir hata kodu ve düzeltme önerisi) döner",
+        "tags": [
+          "validation"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/validate": {
+      "post": {
+        "operationId": "ValidationController_validateDocument",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Belge üzerinde deterministik alan, resmî kod, finansal mutabakat, dönem ve mükerrer doğrulamasını çalıştırır",
+        "tags": [
+          "validation"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/validation": {
+      "get": {
+        "operationId": "ValidationController_getValidation",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Belgenin son doğrulama sonucunu, katmanlı alan durumlarını (kaynak/öneri/düzeltme) ve mükerrer kararlarını döner",
+        "tags": [
+          "validation"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/fields": {
+      "patch": {
+        "operationId": "ValidationController_patchDocumentFields",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Çelişkili veya düşük güvenli belge alanları için kaynak değeri koruyarak manuel düzeltme uygular ve yeniden doğrular",
+        "tags": [
+          "validation"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/duplicate-resolution": {
+      "post": {
+        "operationId": "ValidationController_resolveDuplicate",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Mükerrer belge eşleşmesini gerekçeli olarak yanlış pozitif işaretler veya mükerrer olarak onaylar",
+        "tags": [
+          "validation"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/documents/{documentId}/journal-eligibility-check": {
+      "post": {
+        "operationId": "ValidationController_checkJournalEligibility",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Belgenin yevmiye fişi taslağı üretimine uygunluğunu deterministik kapıyla kontrol eder (irsaliye ve mutabakatsız belge reddedilir)",
+        "tags": [
+          "validation"
+        ]
+      }
+    },
+    "/api/v1/accounting-rules/tdhp-defaults": {
+      "get": {
+        "operationId": "AccountingRulesController_getTdhpDefaults",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Salt okunur Tekdüzen Hesap Planı (TDHP) başlangıç şablonunu döner",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/accounting-rules/scenario-catalog": {
+      "get": {
+        "operationId": "AccountingRulesController_getScenarioCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Muhasebe uzmanı (SMMM) onay ve regression senaryo kataloğunu döner",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/chart-of-accounts": {
+      "get": {
+        "operationId": "AccountingRulesController_listChartOfAccounts",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firma hesap planını ve TDHP varsayılanlarıyla özelleştirme fark özetini döner",
+        "tags": [
+          "accounting-rules"
+        ]
+      },
+      "post": {
+        "operationId": "AccountingRulesController_createChartAccount",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Firma hesap planına yeni alt/muavin hesap ekler",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/chart-of-accounts/seed-tdhp": {
+      "post": {
+        "operationId": "AccountingRulesController_seedTdhpDefaults",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firma hesap planını Tekdüzen Hesap Planı başlangıç şablonuyla başlatır",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/chart-of-accounts/{code}": {
+      "patch": {
+        "operationId": "AccountingRulesController_updateChartAccount",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firma hesap planındaki bir hesabın adını, aktifliğini veya dönem aralığını günceller",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/chart-of-accounts/import": {
+      "post": {
+        "operationId": "AccountingRulesController_importChartOfAccounts",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Hedef programdan alınan hesap planını doğrulamalı ve dry-run destekli içe aktarır",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/accounting-settings": {
+      "get": {
+        "operationId": "AccountingRulesController_getAccountingSettings",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firmanın cari kodu, karşı hesap ve KDV alt hesap ayarlarını döner",
+        "tags": [
+          "accounting-rules"
+        ]
+      },
+      "patch": {
+        "operationId": "AccountingRulesController_updateAccountingSettings",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firmanın muhasebe ayarlarını günceller (denetim izli)",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/counterparties": {
+      "get": {
+        "operationId": "AccountingRulesController_listCounterparties",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firma cari kartlarını listeler",
+        "tags": [
+          "accounting-rules"
+        ]
+      },
+      "post": {
+        "operationId": "AccountingRulesController_createCounterparty",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Açık kullanıcı onayıyla yeni cari kartı ve bağlı muavin cari hesabı oluşturur",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/items": {
+      "get": {
+        "operationId": "AccountingRulesController_listItems",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firma stok/hizmet kartlarını listeler",
+        "tags": [
+          "accounting-rules"
+        ]
+      },
+      "post": {
+        "operationId": "AccountingRulesController_createItem",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Stok/hizmet kartı ve birim/KDV/hesap eşlemesi oluşturur",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/accounting-rules": {
+      "get": {
+        "operationId": "AccountingRulesController_listRules",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firma muhasebe kurallarını tüm sürüm geçmişi ve onay izleriyle listeler",
+        "tags": [
+          "accounting-rules"
+        ]
+      },
+      "post": {
+        "operationId": "AccountingRulesController_createRuleDraft",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Yeni sürümlü muhasebe kuralı taslağı (v1 DRAFT) oluşturur",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/accounting-rules/{ruleId}/versions": {
+      "post": {
+        "operationId": "AccountingRulesController_createRuleVersion",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Mevcut muhasebe kuralına eski sürümleri bozmadan yeni taslak sürüm ekler",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/accounting-rules/{ruleId}/publish": {
+      "post": {
+        "operationId": "AccountingRulesController_publishRuleVersion",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ruleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Taslak kural sürümünü onaylayarak yayınlar ve önceki sürümü DEPRECATED yapar",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/accounting-rules/dry-run": {
+      "post": {
+        "operationId": "AccountingRulesController_dryRunRule",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Aday kuralı kalıcı değişiklik yapmadan örnek belgeler üzerinde mevcut kurallarla karşılaştırır",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/accounting-rules/evaluate": {
+      "post": {
+        "operationId": "AccountingRulesController_evaluateDocument",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Belge için deterministik kural motorunu çalıştırır (otomatik kesin kayıt yapmaz)",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/accounting-rules/corrections": {
+      "post": {
+        "operationId": "AccountingRulesController_recordApprovedCorrection",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Onaylı kullanıcı hesap düzeltmesini kaydeder (kural önerisi girdisi)",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/accounting-rules/suggestions/generate": {
+      "post": {
+        "operationId": "AccountingRulesController_generateSuggestions",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Onaylı düzeltmelerden kural önerileri üretir (asla otomatik kural oluşturmaz)",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/accounting-rules/suggestions": {
+      "get": {
+        "operationId": "AccountingRulesController_listSuggestions",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Üretilmiş kural önerilerini listeler",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/accounting-rules/suggestions/{suggestionId}/decision": {
+      "post": {
+        "operationId": "AccountingRulesController_decideSuggestion",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "suggestionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kural önerisini taslak kural olarak kabul eder (DRAFT) veya reddeder",
+        "tags": [
+          "accounting-rules"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/journal-drafts": {
+      "post": {
+        "operationId": "JournalDraftsController_createDraft",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Doğrulanmış belge alanları ve kural motorundan ADR-0001 uyumlu kayıt/yevmiye taslağı üretir",
+        "tags": [
+          "journal-drafts"
+        ]
+      },
+      "get": {
+        "operationId": "JournalDraftsController_listDrafts",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firmanın yevmiye/kayıt taslaklarını server-side filtreleme ve keyset cursor pagination ile listeler",
+        "tags": [
+          "journal-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/journal-drafts/bulk-approve": {
+      "post": {
+        "operationId": "JournalDraftsController_bulkApprove",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Yalnızca kural eşiklerini geçen taslakları sunucu tarafında kayıt başına doğrulayıp toplu onaylar (kayıt kayıt audit)",
+        "tags": [
+          "journal-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/journal-drafts/{draftId}": {
+      "get": {
+        "operationId": "JournalDraftsController_getDraft",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "draftId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Tekil kayıt taslağını satır izlenebilirliği, inceleme bayrakları ve sürüm geçmişiyle döner",
+        "tags": [
+          "journal-drafts"
+        ]
+      },
+      "patch": {
+        "operationId": "JournalDraftsController_editDraft",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "draftId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kullanıcı düzeltmesini optimistic locking (expectedVersion) ve Decimal mutabakatla uygular",
+        "tags": [
+          "journal-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/journal-drafts/{draftId}/comments": {
+      "post": {
+        "operationId": "JournalDraftsController_addComment",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "draftId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Taslağa inceleme, düzeltme veya mevzuat açıklaması ekler",
+        "tags": [
+          "journal-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/journal-drafts/{draftId}/approve": {
+      "post": {
+        "operationId": "JournalDraftsController_approveDraft",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "draftId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Sunucu tarafı rol/tutar yetkisi, borç=alacak değişmezi ve optimistic locking ile taslağı onaylar",
+        "tags": [
+          "journal-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/journal-drafts/{draftId}/reject": {
+      "post": {
+        "operationId": "JournalDraftsController_rejectDraft",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "draftId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Taslağı zorunlu gerekçe ve audit kaydıyla reddeder",
+        "tags": [
+          "journal-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/journal-drafts/{draftId}/reopen": {
+      "post": {
+        "operationId": "JournalDraftsController_reopenDraft",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "draftId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Reddedilmiş taslağı yeniden inceleme (IN_REVIEW) durumuna alır",
+        "tags": [
+          "journal-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/journal-drafts/{draftId}/revoke-approval": {
+      "post": {
+        "operationId": "JournalDraftsController_revokeApproval",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "draftId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Dışa aktarma öncesinde onayı geri alır, sürümü artırır ve taslağı yeniden incelemeye açar",
+        "tags": [
+          "journal-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/journal-drafts/{draftId}/new-revision": {
+      "post": {
+        "operationId": "JournalDraftsController_createRevisionFromExported",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "draftId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Dışa aktarılmış kayıt değiştiğinde açık uyarı onayıyla önceki sürümü koruyup yeni inceleme sürümü üretir",
+        "tags": [
+          "journal-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/journal-drafts/{draftId}/finalize-export-gate": {
+      "post": {
+        "operationId": "JournalDraftsController_finalizeExportGate",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "draftId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "FAZ-11 dışa aktarma öncesi insan onayı, borç=alacak dengesi ve step-up doğrulama kapısı",
+        "tags": [
+          "journal-drafts"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/profiles": {
+      "get": {
+        "operationId": "ExportsController_listProfiles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kullanıcı tarafından seçilebilir sürümlü dışa aktarma profillerini (Standart Excel/CSV v1 ve kilitli Zirve/Logo/Luca) listeler",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/rollback-guides": {
+      "get": {
+        "operationId": "ExportsController_listRollbackGuides",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Hedef muhasebe programında yanlış içe aktarma için adım adım geri alma rehberini döner",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports": {
+      "post": {
+        "operationId": "ExportsController_createExportJob",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Yalnızca onaylı ve dengeli yevmiye fişlerinden güvenli, manifestli ve deterministik Excel/CSV dışa aktarma işi başlatır",
+        "tags": [
+          "exports"
+        ]
+      },
+      "get": {
+        "operationId": "ExportsController_listExportJobs",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firmanın dışa aktarma geçmişini server-side filtreleme ve keyset cursor pagination ile listeler",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/purge-expired": {
+      "post": {
+        "operationId": "ExportsController_purgeExpired",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Saklama süresi dolan export dosyalarını depolamadan siler (manifest/audit korunur)",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/integrations/credentials": {
+      "post": {
+        "operationId": "ExportsController_upsertCredential",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Harici muhasebe programı entegrasyon kimlik bilgilerini AES-256-GCM Secret Manager içinde şifreleyerek kaydeder",
+        "tags": [
+          "exports"
+        ]
+      },
+      "get": {
+        "operationId": "ExportsController_listCredentials",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Firmanın entegrasyon kimlik özetlerini listeler (gizli değerler asla dönmez)",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/integrations/credentials/{credentialId}/revoke": {
+      "post": {
+        "operationId": "ExportsController_revokeCredential",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "credentialId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Entegrasyon kimliğini iptal eder",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/integrations/dispatch": {
+      "post": {
+        "operationId": "ExportsController_dispatchIntegration",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Onaylı yevmiye kayıtlarını ortak harici entegrasyon arayüzü üzerinden gönderir, mutabakat raporu ve hata kuyruğu üretir",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/integrations/dispatch-batches": {
+      "get": {
+        "operationId": "ExportsController_listDispatchBatches",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Harici entegrasyon gönderim ve mutabakat raporlarını listeler",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/integrations/error-queue": {
+      "get": {
+        "operationId": "ExportsController_listErrorQueue",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Harici entegrasyon hata kuyruğu kayıtlarını listeler",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/integrations/error-queue/{itemId}/retry": {
+      "post": {
+        "operationId": "ExportsController_retryErrorQueueItem",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Hata kuyruğundaki yeniden denenebilir entegrasyon kaydını tekrar dener",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/{jobId}": {
+      "get": {
+        "operationId": "ExportsController_getExportJob",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Tekil export işini, manifestini ve kayıt dökümünü döner",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/{jobId}/process": {
+      "post": {
+        "operationId": "ExportsController_processQueuedJob",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Asenkron kuyruktaki büyük export işini işler ve dosyayı üretir",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/{jobId}/download-link": {
+      "post": {
+        "operationId": "ExportsController_createDownloadLink",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Tenant yetkili ve süreli (<=120 sn) imzalı export indirme bileti üretir",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/{jobId}/download": {
+      "get": {
+        "operationId": "ExportsController_downloadExportFile",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Süreli imzalı bilet ve aktif oturum tenant/firma yetkisi doğrulanarak export dosyasını indirir",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/companies/{companyId}/exports/{jobId}/confirm-imported": {
+      "post": {
+        "operationId": "ExportsController_confirmImported",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kullanıcı hedef programa aktarımı teyit ettiğinde ilişkili fişleri atomik olarak EXPORTED işaretler",
+        "tags": [
+          "exports"
+        ]
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "operationId": "OperationsController_getPublicStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Herkese açık, PII içermeyen sistem durum ve bakım penceresi özeti",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/api/v1/security/csp-report": {
+      "post": {
+        "operationId": "OperationsController_receiveCspReport",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Tarayıcı CSP ihlal rapor toplayıcı (PII ve query string temizlenir)",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/api/v1/metrics": {
+      "get": {
+        "operationId": "OperationsController_getPrometheusMetrics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Prometheus metrik ucu (yalnızca METRICS_AUTH_TOKEN taşıyan izleme erişimi)",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/api/v1/operations/ai-budget-status": {
+      "get": {
+        "operationId": "OperationsController_getAiBudgetStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Tenant günlük/aylık AI bütçe kullanımı ve alarm durumu",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/api/v1/operations/retention/run": {
+      "post": {
+        "operationId": "OperationsController_runRetentionSweep",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Tenant saklama/imha zamanlayıcısını çalıştır (geçici dosya, export, karantina, süresi dolan belge)",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/api/v1/operations/maintenance-windows": {
+      "post": {
+        "operationId": "OperationsController_createMaintenanceWindow",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Planlı bakım penceresi duyurusu oluştur",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/api/v1/operations/maintenance-windows/{windowId}": {
+      "patch": {
+        "operationId": "OperationsController_updateMaintenanceWindow",
+        "parameters": [
+          {
+            "name": "windowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Planlı bakım penceresi durumunu güncelle",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/api/v1/pilot/cohort-readiness": {
+      "get": {
+        "operationId": "PilotController_getCohortReadiness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Aktif tenant için pilot kohort, veri işleme onayı ve erişim hazırlık kaydını getir",
+        "tags": [
+          "pilot"
+        ]
+      },
+      "post": {
+        "operationId": "PilotController_upsertCohortReadiness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Pilot kohort ve ön onay kapılarını (KVKK/sözleşme/erişim/izinli veri) kaydet",
+        "tags": [
+          "pilot"
+        ]
+      }
+    },
+    "/api/v1/pilot/summary": {
+      "get": {
+        "operationId": "PilotController_getSummary",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Pilot telemetri özeti: alan doğruluğu, işleme süresi, touchless oranı, AI maliyeti ve FAZ-01 kıyaslaması",
+        "tags": [
+          "pilot"
+        ]
+      }
+    },
+    "/api/v1/pilot/companies/{companyId}/rule-analytics": {
+      "get": {
+        "operationId": "PilotController_getRuleAnalytics",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Kullanıcı kuralı/eşleme kullanımı, düzeltme oranları ve kural öneri kalitesi raporu",
+        "tags": [
+          "pilot"
+        ]
+      }
+    },
+    "/api/v1/pilot/compatibility-matrix": {
+      "get": {
+        "operationId": "PilotController_getCompatibilityMatrix",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Hedef muhasebe programı sürüm ve şablon uyumluluk matrisi (SHA-256 parmak izli)",
+        "tags": [
+          "pilot"
+        ]
+      }
+    },
+    "/api/v1/pilot/zero-tolerance": {
+      "get": {
+        "operationId": "PilotController_getZeroToleranceReport",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Sıfır tolerans finansal hata, tenant ihlali, çift işlem ve onaysız export raporu",
+        "tags": [
+          "pilot"
+        ]
+      }
+    },
+    "/api/v1/pilot/backlog": {
+      "get": {
+        "operationId": "PilotController_listBacklog",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Önem, etki ve sıklığa göre sıralanmış pilot bulgu backlog listesi",
+        "tags": [
+          "pilot"
+        ]
+      }
+    },
+    "/api/v1/pilot/companies/{companyId}/task-events": {
+      "post": {
+        "operationId": "PilotController_recordTaskEvent",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Kullanıcı görev tamamlama, terk veya hata telemetrisi kaydet",
+        "tags": [
+          "pilot"
+        ]
+      }
+    },
+    "/api/v1/pilot/companies/{companyId}/feedback": {
+      "post": {
+        "operationId": "PilotController_submitFeedback",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Kullanıcı CSAT/NPS memnuniyet geri bildirimi gönder (PII otomatik temizlenir)",
+        "tags": [
+          "pilot"
+        ]
+      }
+    },
+    "/api/v1/pilot/companies/{companyId}/defects": {
+      "post": {
+        "operationId": "PilotController_reportDefect",
+        "parameters": [
+          {
+            "name": "companyId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Pilot bulgusu / yanlış pozitif-negatif / kural hatası / sıfır tolerans olayı sınıflandır",
+        "tags": [
+          "pilot"
+        ]
+      }
+    },
+    "/api/v1/pilot/defects/{defectId}": {
+      "patch": {
+        "operationId": "PilotController_updateDefect",
+        "parameters": [
+          {
+            "name": "defectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Pilot bulgusunu triyajla, kök neden/regresyon testi ekleyerek güncelle veya kapat",
+        "tags": [
+          "pilot"
+        ]
+      }
     }
   },
   "info": {
     "title": "Ledgera API",
-    "description": "Çok kiracılı akıllı muhasebe ve belge işleme otomasyonu REST API sözleşmesi (/api/v1).",
+    "description": "Ledgera çok kiracılı finansal belge işleme ve muhasebe otomasyonu REST API sözleşmesi (/api/v1).",
     "version": "0.1.0",
     "contact": {}
   },

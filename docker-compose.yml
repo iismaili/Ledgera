@@ -107,6 +107,182 @@ services:
     volumes:
       - ./infra/minio/init-buckets.sh:/init-buckets.sh:ro
 
+  # FAZ-06: İsteğe bağlı ClamAV antivirüs tarama servisi (profiles: ["security"])
+  clamav:
+    image: clamav/clamav:1.4.2_base
+    container_name: ledgera-clamav
+    profiles: ['security']
+    restart: unless-stopped
+    read_only: false
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1536m
+    cpus: 1.0
+    pids_limit: 128
+    ports:
+      - '127.0.0.1:${CLAMAV_PORT:-3310}:3310'
+
+  # FAZ-06: Kaynak limitli, izole Python belge ayrıştırma worker'ı (profiles: ["worker"])
+  worker-parser:
+    build:
+      context: ./apps/worker
+      dockerfile: Dockerfile
+    container_name: ledgera-worker-parser
+    profiles: ['worker']
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATA_RESIDENCY_REGION: ${DATA_RESIDENCY_REGION:-tr-istanbul}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ledgera_mq:replace-with-local-rabbitmq-password@rabbitmq:5672/ledgera}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://ledgera_dev:replace-with-local-postgres-password@postgres:5432/ledgera_dev}
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET_DOCUMENTS: ${S3_BUCKET_DOCUMENTS:-ledgera-documents-dev}
+      S3_BUCKET_QUARANTINE: ${S3_BUCKET_QUARANTINE:-ledgera-quarantine-dev}
+      EXTERNAL_AI_ENABLED: 'false'
+
+  # FAZ-07: İş türüne göre ayrıştırılmış yatay ölçeklenebilir Celery worker havuzları (profiles: ["worker"])
+  worker-xml:
+    build:
+      context: ./apps/worker
+      dockerfile: Dockerfile
+    profiles: ['worker']
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 64
+    command:
+      [
+        'python3',
+        '-I',
+        '-m',
+        'celery',
+        '-A',
+        'ledgera_worker.celery_app:create_celery_app',
+        'worker',
+        '--loglevel=info',
+        '--queues=ledgera.documents,ledgera.documents.xml,ledgera.documents.split',
+        '--concurrency=4',
+        '--max-tasks-per-child=200',
+        '--max-memory-per-child=180000',
+      ]
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATA_RESIDENCY_REGION: ${DATA_RESIDENCY_REGION:-tr-istanbul}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WORKER_PROFILE: xml_deterministic
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ledgera_mq:replace-with-local-rabbitmq-password@rabbitmq:5672/ledgera}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://ledgera_dev:replace-with-local-postgres-password@postgres:5432/ledgera_dev}
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET_DOCUMENTS: ${S3_BUCKET_DOCUMENTS:-ledgera-documents-dev}
+      S3_BUCKET_QUARANTINE: ${S3_BUCKET_QUARANTINE:-ledgera-quarantine-dev}
+      EXTERNAL_AI_ENABLED: 'false'
+
+  worker-ocr-local:
+    build:
+      context: ./apps/worker
+      dockerfile: Dockerfile
+    profiles: ['worker']
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1536m
+    cpus: 2.0
+    pids_limit: 96
+    command:
+      [
+        'python3',
+        '-I',
+        '-m',
+        'celery',
+        '-A',
+        'ledgera_worker.celery_app:create_celery_app',
+        'worker',
+        '--loglevel=info',
+        '--queues=ledgera.documents.ocr_local',
+        '--concurrency=2',
+        '--max-tasks-per-child=50',
+        '--max-memory-per-child=512000',
+      ]
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATA_RESIDENCY_REGION: ${DATA_RESIDENCY_REGION:-tr-istanbul}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WORKER_PROFILE: ocr_local
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ledgera_mq:replace-with-local-rabbitmq-password@rabbitmq:5672/ledgera}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://ledgera_dev:replace-with-local-postgres-password@postgres:5432/ledgera_dev}
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET_DOCUMENTS: ${S3_BUCKET_DOCUMENTS:-ledgera-documents-dev}
+      S3_BUCKET_QUARANTINE: ${S3_BUCKET_QUARANTINE:-ledgera-quarantine-dev}
+      EXTERNAL_AI_ENABLED: 'false'
+
+  worker-ai-external:
+    build:
+      context: ./apps/worker
+      dockerfile: Dockerfile
+    profiles: ['worker']
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+    command:
+      [
+        'python3',
+        '-I',
+        '-m',
+        'celery',
+        '-A',
+        'ledgera_worker.celery_app:create_celery_app',
+        'worker',
+        '--loglevel=info',
+        '--queues=ledgera.documents.ai_external',
+        '--concurrency=2',
+        '--max-tasks-per-child=100',
+        '--max-memory-per-child=256000',
+      ]
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATA_RESIDENCY_REGION: ${DATA_RESIDENCY_REGION:-tr-istanbul}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WORKER_PROFILE: ai_external
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ledgera_mq:replace-with-local-rabbitmq-password@rabbitmq:5672/ledgera}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://ledgera_dev:replace-with-local-postgres-password@postgres:5432/ledgera_dev}
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET_DOCUMENTS: ${S3_BUCKET_DOCUMENTS:-ledgera-documents-dev}
+      S3_BUCKET_QUARANTINE: ${S3_BUCKET_QUARANTINE:-ledgera-quarantine-dev}
+      EXTERNAL_AI_ENABLED: ${EXTERNAL_AI_ENABLED:-false}
+
 volumes:
   ledgera_pg_data:
   ledgera_redis_data:

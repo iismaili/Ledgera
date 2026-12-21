@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { Controller, Get, Inject, Req, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Inject,
+  Optional,
+  Req,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import {
   ApiHeader,
   ApiOkResponse,
@@ -9,6 +16,11 @@ import {
 } from '@nestjs/swagger';
 import { CORRELATION_ID_HEADER, type QueuePort } from '@ledgera/contracts';
 import type { CorrelatedRequest } from '../common/correlation-id.middleware.js';
+import { RESILIENCE_SERVICE_TOKEN, type ResilienceService } from '../common/resilience.service.js';
+import {
+  TENANT_CACHE_SERVICE_TOKEN,
+  type TenantCacheService,
+} from '../common/tenant-cache.service.js';
 import { QUEUE_PORT_TOKEN } from '../queue/in-memory-queue.adapter.js';
 import { ApiErrorResponseDto, LivenessResponseDto, ReadinessResponseDto } from './health.dto.js';
 
@@ -25,6 +37,8 @@ export class HealthController {
   constructor(
     @Inject(QUEUE_PORT_TOKEN) private readonly queuePort: QueuePort,
     @Inject(HEALTH_PROBES_TOKEN) private readonly probes: DependencyHealthProbes,
+    @Optional() @Inject(TENANT_CACHE_SERVICE_TOKEN) private readonly cache?: TenantCacheService,
+    @Optional() @Inject(RESILIENCE_SERVICE_TOKEN) private readonly resilience?: ResilienceService,
   ) {}
 
   @Get('live')
@@ -55,28 +69,51 @@ export class HealthController {
   @ApiOkResponse({ type: ReadinessResponseDto })
   @ApiServiceUnavailableResponse({ type: ApiErrorResponseDto })
   async getReadiness(@Req() req: CorrelatedRequest): Promise<ReadinessResponseDto> {
-    const dbStatus = this.probes.checkDatabase
-      ? (await this.probes.checkDatabase())
-        ? 'up'
-        : 'down'
-      : 'skipped';
-    const redisStatus = this.probes.checkRedis
-      ? (await this.probes.checkRedis())
-        ? 'up'
-        : 'down'
-      : 'skipped';
-    const queueStatus = (await this.queuePort.isHealthy()) ? 'up' : 'down';
+    const degradation = this.resilience?.getDegradationFlags();
+    const dbProbeOk = this.probes.checkDatabase ? await this.probes.checkDatabase() : null;
+    const dbStatus =
+      degradation && !degradation.databaseAvailable
+        ? 'down'
+        : dbProbeOk === null
+          ? 'skipped'
+          : dbProbeOk
+            ? 'up'
+            : 'down';
 
-    const ready = dbStatus !== 'down' && redisStatus !== 'down' && queueStatus !== 'down';
+    const redisProbeOk = this.probes.checkRedis
+      ? await this.probes.checkRedis()
+      : this.cache
+        ? this.cache.isHealthy()
+        : null;
+    const redisStatus =
+      degradation && !degradation.cacheAvailable
+        ? 'down'
+        : redisProbeOk === null
+          ? 'skipped'
+          : redisProbeOk
+            ? 'up'
+            : 'down';
+
+    const queueHealthy =
+      (degradation ? degradation.queueAvailable : true) && (await this.queuePort.isHealthy());
+    const queueStatus = queueHealthy ? 'up' : 'down';
+
+    const ready = dbStatus !== 'down' && queueStatus !== 'down';
     if (!ready) {
       throw new ServiceUnavailableException({
         code: 'SERVICE_NOT_READY',
-        message: 'Bağımlı servislerden biri hazır değil.',
+        message: 'Kritik bağımlı servislerden biri hazır değil (DB veya kuyruk).',
+        retryAfterSeconds: this.resilience?.config.failoverRetryAfterSeconds ?? 5,
       });
     }
 
+    const isDegraded =
+      redisStatus === 'down' ||
+      Boolean(degradation?.databaseReadOnly) ||
+      Boolean(degradation?.externalOcrDegraded);
+
     return {
-      status: 'ready',
+      status: isDegraded ? 'degraded' : 'ready',
       service: 'ledgera-api',
       version: '0.1.0',
       checks: {
