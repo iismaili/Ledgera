@@ -25,7 +25,7 @@ services:
       retries: 10
 
   redis:
-    image: redis:7.4.2-alpine3.21
+    image: redis:8.0.6-alpine3.21
     container_name: ledgera-redis
     restart: unless-stopped
     command:
