@@ -3,7 +3,7 @@ name: ledgera-test
 
 services:
   postgres-test:
-    image: postgres:16.8-alpine3.21
+    image: postgres:18.1-alpine3.21
     container_name: ledgera-postgres-test
     environment:
       POSTGRES_USER: ledgera_test
