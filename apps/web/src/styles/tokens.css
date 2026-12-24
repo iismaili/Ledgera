@@ -1,52 +1,62 @@
 :root {
   color-scheme: light;
 
-  /* Renkler (WCAG 2.2 AA >= 4.5:1 metin, >= 3:1 UI) */
-  --color-bg: #f4f6f8;
+  /* Renk paleti — sade monokrom + pastel durum aksanları */
+  --color-bg: #f8f9fb;
   --color-surface: #ffffff;
-  --color-surface-subtle: #eef2f6;
-  --color-surface-hover: #e2e8f0;
-  --color-text: #0f172a;
-  --color-text-muted: #475569;
-  --color-border: #cbd5e1;
-  --color-border-strong: #64748b;
+  --color-surface-subtle: #f4f5f7;
+  --color-surface-hover: #f1f3f5;
 
-  --color-primary: #0f5c57;
-  --color-primary-hover: #0b4642;
+  --color-sidebar-bg: #0d0e10;
+  --color-sidebar-surface: #1a1c20;
+  --color-sidebar-hover: #17191d;
+  --color-sidebar-border: #1f2228;
+  --color-sidebar-text: #a1a6b0;
+  --color-sidebar-text-active: #ffffff;
+
+  --color-text: #111214;
+  --color-text-secondary: #4b5563;
+  --color-text-muted: #6b7280;
+  --color-border: #e5e7eb;
+  --color-border-strong: #d1d5db;
+
+  --color-primary: #111214;
+  --color-primary-hover: #27292e;
   --color-primary-fg: #ffffff;
-  --color-primary-soft: #e6f4f1;
+  --color-primary-soft: #f3f4f6;
 
-  --color-focus-ring: #0b57d0;
+  --color-focus-ring: #111214;
 
-  --color-success-fg: #14532d;
-  --color-success-bg: #dcfce7;
-  --color-success-border: #86efac;
+  /* Yumuşak pastel durum rozetleri */
+  --color-success-fg: #047857;
+  --color-success-bg: #ecfdf5;
+  --color-success-border: #d1fae5;
 
-  --color-warning-fg: #713f12;
-  --color-warning-bg: #fef3c7;
-  --color-warning-border: #fcd34d;
+  --color-warning-fg: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fef3c7;
 
-  --color-danger-fg: #7f1d1d;
-  --color-danger-bg: #fee2e2;
-  --color-danger-border: #fca5a5;
+  --color-danger-fg: #b91c1c;
+  --color-danger-bg: #fef2f2;
+  --color-danger-border: #fee2e2;
 
-  --color-info-fg: #1e3a8a;
-  --color-info-bg: #dbeafe;
-  --color-info-border: #93c5fd;
+  --color-info-fg: #1d4ed8;
+  --color-info-bg: #eff6ff;
+  --color-info-border: #dbeafe;
 
-  --color-neutral-fg: #334155;
-  --color-neutral-bg: #e2e8f0;
-  --color-neutral-border: #cbd5e1;
+  --color-neutral-fg: #374151;
+  --color-neutral-bg: #f3f4f6;
+  --color-neutral-border: #e5e7eb;
 
   /* Tipografi */
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.375rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.25rem;
   --text-2xl: 1.625rem;
 
   /* Boşluk ölçeği */
@@ -61,13 +71,18 @@
   /* Köşe ve gölge */
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-lg: 12px;
   --radius-pill: 999px;
 
-  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
-  --shadow-md: 0 6px 18px rgb(15 23 42 / 0.1);
+  --shadow-sm: 0 1px 2px rgb(17 18 20 / 0.04);
+  --shadow-md: 0 8px 24px rgb(17 18 20 / 0.08);
+
+  /* Kabuk boyutları */
+  --sidebar-width: 232px;
+  --sidebar-collapsed-width: 68px;
 
   /* Z-index katmanları */
   --z-sticky: 10;
+  --z-sidebar: 30;
   --z-header: 20;
 }

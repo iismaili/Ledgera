@@ -130,42 +130,43 @@ Tüm mühendislik, güvenlik, altyapı, test ve pilot hazırlık fazları (`FAZ-
 
 ## Hızlı Başlangıç
 
-### Gereksinimler
+### Doğrudan Kurulum ve Kullanım (Önerilen)
 
-- **Node.js** `20.20.2` (`.nvmrc`) ve **pnpm** `12.16.1` (`corepack enable`)
-- **Python** `3.11+`
-- **Docker** & **Docker Compose v2+**
-
-### Kurulum
+Uygulama örnek/sentetik kayıt olmadan tertemiz açılır; kendi XML (e-Fatura / e-Arşiv), PDF veya görsel faturalarınızı yükleyip hemen muhasebe kaydı oluşturabilirsiniz.
 
 ```bash
-# 1. Depoyu klonlayın
+# 1. Depoyu indirin
 git clone https://github.com/iismaili/Ledgera.git
 cd Ledgera
 
-# 2. Yerel ortam değişkenlerini oluşturun (.env dosyasını asla commit etmeyin)
-cp .env.example .env
+# 2. Bağımlılıkları kurun (Node.js 20+ ve pnpm 10+)
+pnpm install
 
-# 3. Yerel altyapıyı başlatın (PostgreSQL, Redis, RabbitMQ, Private MinIO)
-docker compose up -d
-
-# 4. Node/TS bağımlılıklarını lockfile ile ve script çalıştırmadan kurun
-pnpm install --frozen-lockfile --ignore-scripts
-
-# 5. Prisma istemcisini üretin, migration ve sentetik seed uygulayın
-pnpm db:generate
-pnpm db:migrate:deploy
-pnpm db:seed
+# 3. Uygulamayı başlatın
+pnpm dev
 ```
 
-### Geliştirme Ortamında Çalıştırma
+Tarayıcıda **`http://localhost:3000`** adresini açın.
+
+> Üretim modunda çalıştırmak için: `pnpm build:web && pnpm start`
+
+### Tam Backend Altyapısı (İsteğe Bağlı)
+
+API (`apps/api`), PostgreSQL, Redis, RabbitMQ, MinIO ve Python Worker servislerini birlikte çalıştırmak isterseniz:
 
 ```bash
-# API (varsayılan: http://localhost:4000/api/v1)
-pnpm --filter @ledgera/api dev
+# 1. Yerel ortam değişkenlerini oluşturun (.env dosyasını asla commit etmeyin)
+cp .env.example .env
 
-# Web (varsayılan: http://localhost:3000)
-pnpm --filter @ledgera/web dev
+# 2. Altyapı servislerini başlatın
+docker compose up -d
+
+# 3. Prisma istemcisini üretin ve migration uygulayın
+pnpm db:generate
+pnpm db:migrate:deploy
+
+# 4. API servisini başlatın (http://localhost:4000/api/v1)
+pnpm dev:api
 ```
 
 ---
@@ -209,13 +210,14 @@ CI hattı (`.github/workflows/ci.yml`) ayrıca **Gitleaks**, **Semgrep SAST**, *
 
 | Yol | Açıklama |
 |---|---|
-| `/` | Genel bakış ve hızlı iş akışı girişi |
-| `/documents` | Belge yükleme, karantina/işleme durumu ve filtreleme |
-| `/review` | Belge-taslak yan yana inceleme, alan düzeltme ve insan onayı ekranı |
-| `/rules-export` | Hesap planı, muhasebe kural motoru ve güvenli Excel/CSV dışa aktarma |
-| `/help` | Rol bazlı yardım merkezi, eğitim ve destek kanalı |
-| `/status` | Sistem bileşen sağlık durumu |
-| `/security-policy` & `/legal` | Güvenlik bildirimi (`security.txt` uyumlu) ve KVKK/yasal metinler |
+| `/` | Genel bakış, KPI özeti ve son işlemler |
+| `/documents` | Fatura yükleme (XML, PDF, JPG/PNG/WebP) ve belge listesi |
+| `/review` | Belge önizleme ve çıkarılan verilerin yan yana incelenmesi |
+| `/entries` | Yevmiye defteri, manuel fiş ekleme ve borç/alacak denge özeti |
+| `/accounts` | Tekdüzen Hesap Planı (TDHP) yönetimi |
+| `/rules-export` | Excel/CSV/JSON dışa aktarma ve VKN bazlı hesap eşleme kuralları |
+| `/reports` | Hesap bazlı mizan ve KDV özeti |
+| `/settings` | Şirket bilgileri, varsayılan hesaplar ve yedekleme/geri yükleme |
 | `/api/health` | Web uygulama sağlık ucu |
 
 ### API Servisi (`apps/api`)

@@ -8,6 +8,10 @@
     "pnpm": ">=10.0.0"
   },
   "scripts": {
+    "dev": "pnpm --filter @ledgera/web dev",
+    "start": "pnpm --filter @ledgera/web start",
+    "dev:api": "pnpm --filter @ledgera/api dev",
+    "build:web": "pnpm --filter @ledgera/web... build",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

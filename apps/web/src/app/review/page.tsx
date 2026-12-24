@@ -1,859 +1,651 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { SafeDocumentPreview } from '../../components/review/SafeDocumentPreview';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { ConfidenceBadge, DocumentStatusBadge, StatusBadge } from '../../components/ui/StatusBadge';
-import { ToastBanner } from '../../components/ui/ToastBanner';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useMemo, useState } from 'react';
+import { DocumentViewer } from '../../components/review/DocumentViewer';
+import { AccountSelect } from '../../components/ui/AccountSelect';
+import { PlusIcon, ScanReviewIcon, TrashIcon } from '../../components/ui/Icons';
 import {
-  BULK_APPROVAL_CONFIDENCE_THRESHOLD,
-  applyDraftLifecycleAction,
-  deriveDocumentReviewFlags,
-  evaluateBulkApprovalEligibility,
-  evaluateSingleApprovalEligibility,
-  resolveRecordDraftType,
-  validateJournalDraft,
-} from '../../lib/journal-draft';
-import { SYNTHETIC_DOCUMENTS } from '../../lib/prototype-data';
-import type {
-  DraftAuditEntry,
-  DraftComment,
-  ExtractedField,
-  JournalDraftLine,
-  PrototypeDocument,
-  RecordDraftType,
-} from '../../lib/prototype-types';
+  buildJournalLinesFromDocument,
+  computeLineTotalDecimal,
+  formatMoneyTr,
+  normalizeDecimalInput,
+  recalculateInvoiceTotals,
+  resolveAccountsForDocument,
+  safeMoney,
+} from '../../lib/invoice-parser';
 import { useWorkspace } from '../../lib/workspace-context';
+import type {
+  InvoiceDirection,
+  InvoiceLineItem,
+  UploadedDocument,
+} from '../../lib/workspace-types';
 
-const TIER_LABELS: Record<ExtractedField['sourceTier'], string> = {
-  1: 'K1 · XML',
-  2: 'K2 · OCR',
-  3: 'K3 · Vision',
-  4: 'K4 · LLM',
-  manual: 'Manuel',
+const SOURCE_LABELS: Record<UploadedDocument['extractionSource'], string> = {
+  xml: 'XML Okundu',
+  pdf_text: 'PDF Okundu',
+  manual: 'İnceleme Hazır',
 };
 
-const RECORD_LABELS: Record<RecordDraftType, string> = {
-  journal_entry: 'ADR-0001 · Yevmiye Fişi',
-  pre_accounting_invoice: 'ADR-0001 · Ön Muhasebe (v2)',
-  dispatch_note: 'ADR-0001 · İrsaliye (Fiş Yok)',
-};
+function ReviewWorkspaceInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const {
+    documents,
+    accounts,
+    rules,
+    profile,
+    setUploadModalOpen,
+    updateDocument,
+    createJournalFromDocument,
+    reopenDocument,
+    addRule,
+  } = useWorkspace();
 
-const AUDIT_LABELS: Record<DraftAuditEntry['action'], string> = {
-  created: 'Oluşturuldu',
-  edited: 'Düzenlendi',
-  approved: 'Onaylandı',
-  bulk_approved: 'Toplu Onay',
-  rejected: 'Reddedildi',
-  reopened: 'Yeniden Açıldı',
-  approval_revoked: 'Onay Geri Alındı',
-  exported: 'Dışa Aktarıldı',
-  revision_opened: 'Yeni Sürüm',
-};
-
-type LifecycleAction = 'reject' | 'reopen' | 'revoke_approval' | 'open_exported_revision';
-
-const LIFECYCLE_META: Record<
-  LifecycleAction,
-  { title: string; confirm: string; tone: 'primary' | 'danger'; desc: string; defReason: string }
-> = {
-  reject: {
-    title: 'Reddet',
-    confirm: 'Reddet',
-    tone: 'danger',
-    desc: 'Gerekçe audit loga yazılır.',
-    defReason: 'Reddedildi.',
-  },
-  reopen: {
-    title: 'Yeniden Aç',
-    confirm: 'Aç',
-    tone: 'primary',
-    desc: 'Taslak incelemeye açılır.',
-    defReason: 'Yeniden açıldı.',
-  },
-  revoke_approval: {
-    title: 'Onayı Geri Al',
-    confirm: 'Geri Al',
-    tone: 'danger',
-    desc: 'Revizyon artar, iz korunur.',
-    defReason: 'Onay geri alındı.',
-  },
-  open_exported_revision: {
-    title: 'Uyarı: Yeni Sürüm',
-    confirm: 'Onayla & Aç',
-    tone: 'danger',
-    desc: 'Eski sürüm korunur; hedef programı kontrol edin.',
-    defReason: 'Dışa aktarma sonrası yeni sürüm.',
-  },
-};
-
-export default function ReviewPage() {
-  const { activeTenant, activeCompany, setHasUnsavedChanges, announce } = useWorkspace();
-  const [documents, setDocuments] = useState<readonly PrototypeDocument[]>(SYNTHETIC_DOCUMENTS);
-  const [selectedDocId, setSelectedDocId] = useState('');
-  const [activeFieldKey, setActiveFieldKey] = useState<string | null>(null);
-  const [shortcutsEnabled, setShortcutsEnabled] = useState(true);
-  const [modalMode, setModalMode] = useState<null | 'approve' | 'bulk' | LifecycleAction>(null);
-  const [actionReason, setActionReason] = useState('');
-  const [ackRegulatory, setAckRegulatory] = useState(false);
-  const [commentBody, setCommentBody] = useState('');
-  const [commentCat, setCommentCat] = useState<DraftComment['category']>('review_note');
-  const [selectedBulkIds, setSelectedBulkIds] = useState<readonly string[]>([]);
-  const [feedback, setFeedback] = useState<{
-    tone: 'info' | 'warning' | 'danger' | 'success';
-    title: string;
-    message: string;
+  const queryId = searchParams.get('id');
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [notice, setNotice] = useState<{
+    tone: 'success' | 'warning' | 'danger';
+    text: string;
+    showEntriesLink?: boolean;
   } | null>(null);
 
-  const companyDocs = useMemo(
-    () =>
-      documents.filter((d) => d.tenantId === activeTenant.id && d.companyId === activeCompany.id),
-    [documents, activeTenant.id, activeCompany.id],
-  );
-  const selectedDoc = companyDocs.find((d) => d.id === selectedDocId) ?? companyDocs[0] ?? null;
-  const currentIndex = selectedDoc ? companyDocs.findIndex((d) => d.id === selectedDoc.id) : -1;
-  const bulkEligibleDocs = useMemo(
-    () => companyDocs.filter((d) => evaluateBulkApprovalEligibility(d).eligible),
-    [companyDocs],
-  );
-  const eligibleSet = new Set(bulkEligibleDocs.map((d) => d.id));
-  const activeBulkSelection = selectedBulkIds.filter((id) => eligibleSet.has(id));
-  const journalValidation = selectedDoc
-    ? validateJournalDraft(selectedDoc.journalLines, selectedDoc.currency)
-    : validateJournalDraft([]);
-  const reviewFlags = selectedDoc ? deriveDocumentReviewFlags(selectedDoc) : [];
-  const singleCheck = selectedDoc
-    ? evaluateSingleApprovalEligibility(selectedDoc, { acknowledgeRegulatory: ackRegulatory })
-    : { eligible: false, requiresRegulatoryAck: false, blockingReasons: [] };
-  const lockedEdit =
-    selectedDoc?.status === 'approved' ||
-    selectedDoc?.status === 'exported' ||
-    selectedDoc?.status === 'rejected';
-
-  const moveQueue = useCallback(
-    (delta: number) => {
-      if (companyDocs.length === 0) return;
-      const nextIdx =
-        ((currentIndex < 0 ? 0 : currentIndex) + delta + companyDocs.length) % companyDocs.length;
-      const next = companyDocs[nextIdx];
-      if (!next) return;
-      setSelectedDocId(next.id);
-      setActiveFieldKey(null);
-      setAckRegulatory(false);
-      setActionReason('');
-      announce(`Belge: ${next.documentNo}`);
-    },
-    [companyDocs, currentIndex, announce],
-  );
-
-  useEffect(() => {
-    if (!shortcutsEnabled) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || modalMode !== null) return;
-      const t = e.target as HTMLElement | null;
-      if (!t || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable) return;
-      const k = e.key.toLowerCase();
-      if (k === 'j' || k === 'n') {
-        e.preventDefault();
-        moveQueue(1);
-      } else if (k === 'k' || k === 'p') {
-        e.preventDefault();
-        moveQueue(-1);
-      } else if (k === 'a' && singleCheck.eligible) {
-        e.preventDefault();
-        setActionReason('Belge doğrulandı.');
-        setModalMode('approve');
-      } else if (k === 'b' && bulkEligibleDocs.length > 0) {
-        e.preventDefault();
-        setSelectedBulkIds(bulkEligibleDocs.map((d) => d.id));
-        setModalMode('bulk');
-      }
+  const activeDoc = useMemo(() => {
+    const preferred = queryId || selectedId;
+    if (preferred) {
+      const found = documents.find((d) => d.id === preferred);
+      if (found) return found;
     }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [shortcutsEnabled, modalMode, moveQueue, singleCheck.eligible, bulkEligibleDocs]);
+    return documents[0] ?? null;
+  }, [documents, queryId, selectedId]);
 
-  function updateFieldValue(docId: string, fieldKey: string, nextValue: string) {
-    setHasUnsavedChanges(true);
-    setDocuments((prev) =>
-      prev.map((doc) =>
-        doc.id !== docId
-          ? doc
-          : {
-              ...doc,
-              fields: doc.fields.map((f) =>
-                f.key !== fieldKey
-                  ? f
-                  : {
-                      ...f,
-                      value: nextValue,
-                      editedBy: nextValue !== f.originalValue ? activeCompany.role : undefined,
-                      editedAt: nextValue !== f.originalValue ? '2026-12-20T18:30:00Z' : undefined,
-                    },
-              ),
-            },
-      ),
-    );
+  const journalPreview = useMemo(() => {
+    if (!activeDoc) return null;
+    return buildJournalLinesFromDocument(activeDoc, accounts);
+  }, [activeDoc, accounts]);
+
+  function selectDocument(nextId: string) {
+    setSelectedId(nextId);
+    setNotice(null);
+    router.replace(`/review?id=${encodeURIComponent(nextId)}`);
   }
 
-  function updateJournalLine(
-    docId: string,
+  function updateField(patch: Partial<UploadedDocument>) {
+    if (!activeDoc) return;
+    setNotice(null);
+    updateDocument(activeDoc.id, patch);
+  }
+
+  function handleDirectionChange(nextDirection: InvoiceDirection) {
+    if (!activeDoc) return;
+    const accs = resolveAccountsForDocument(
+      { direction: nextDirection, supplierTaxId: activeDoc.supplierTaxId },
+      rules,
+      profile,
+    );
+    updateField({ direction: nextDirection, ...accs });
+  }
+
+  function handleLineChange(
     lineId: string,
-    patch: Partial<Pick<JournalDraftLine, 'accountCode' | 'debit' | 'credit'>>,
+    field: keyof Pick<InvoiceLineItem, 'description' | 'quantity' | 'unitPrice' | 'vatRate'>,
+    value: string,
   ) {
-    setHasUnsavedChanges(true);
-    setDocuments((prev) =>
-      prev.map((doc) => {
-        if (doc.id !== docId) return doc;
-        const lines = doc.journalLines.map((l) => (l.id === lineId ? { ...l, ...patch } : l));
-        const bal = validateJournalDraft(lines, doc.currency);
-        return {
-          ...doc,
-          journalLines: lines,
-          status: doc.status === 'validation_pending' && bal.balanced ? 'draft_ready' : doc.status,
-        };
-      }),
-    );
-  }
-
-  function addComment() {
-    if (!selectedDoc || commentBody.trim().length < 2) return;
-    const cmt: DraftComment = {
-      id: `cmt-${selectedDoc.id}-${Date.now()}`,
-      category: commentCat,
-      author: activeCompany.role.toUpperCase(),
-      timestamp: '2026-12-20T19:15:00Z',
-      body: commentBody.trim(),
-    };
-    setDocuments((prev) =>
-      prev.map((d) =>
-        d.id === selectedDoc.id ? { ...d, comments: [...(d.comments ?? []), cmt] } : d,
-      ),
-    );
-    setCommentBody('');
-  }
-
-  function runLifecycle(action: LifecycleAction | 'mark_exported', reason: string) {
-    if (!selectedDoc) return;
-    setDocuments((prev) =>
-      prev.map((d) =>
-        d.id === selectedDoc.id
-          ? applyDraftLifecycleAction(d, action, {
-              actor: activeCompany.role.toUpperCase(),
-              reason,
-              timestamp: '2026-12-20T19:25:00Z',
-            })
-          : d,
-      ),
-    );
-    setModalMode(null);
-    setActionReason('');
-    setFeedback({
-      tone: action === 'mark_exported' ? 'success' : 'warning',
-      title: `İşlem Tamamlandı (${selectedDoc.documentNo})`,
-      message: reason,
+    if (!activeDoc) return;
+    const nextItems = activeDoc.lineItems.map((item) => {
+      if (item.id !== lineId) return item;
+      const updated: InvoiceLineItem = { ...item, [field]: value };
+      const lineTotal = computeLineTotalDecimal(
+        updated.quantity,
+        updated.unitPrice,
+        activeDoc.currency,
+      );
+      return { ...updated, lineTotal };
+    });
+    const totals = recalculateInvoiceTotals(nextItems, activeDoc.currency);
+    updateField({
+      lineItems: nextItems,
+      subtotal: totals.subtotal,
+      vatTotal: totals.vatTotal,
+      grandTotal: totals.grandTotal,
     });
   }
 
-  function handleModalConfirm() {
-    const actor = activeCompany.role.toUpperCase();
-    const timestamp = '2026-12-20T19:20:00Z';
-    if (modalMode === 'approve' && selectedDoc && singleCheck.eligible) {
-      const reason = actionReason.trim() || 'Borç=alacak onaylandı.';
-      setDocuments((prev) =>
-        prev.map((d) =>
-          d.id === selectedDoc.id
-            ? applyDraftLifecycleAction(d, 'approve', { actor, reason, timestamp })
-            : d,
-        ),
-      );
-      setHasUnsavedChanges(false);
-      setModalMode(null);
-      setFeedback({
-        tone: 'success',
-        title: `Onaylandı (${selectedDoc.documentNo})`,
-        message: reason,
-      });
-      return;
-    }
-    if (modalMode === 'bulk') {
-      const ids = new Set(activeBulkSelection);
-      setDocuments((prev) =>
-        prev.map((d) =>
-          ids.has(d.id) && evaluateBulkApprovalEligibility(d).eligible
-            ? applyDraftLifecycleAction(d, 'bulk_approve', {
-                actor,
-                reason: 'Toplu onay',
-                timestamp,
-              })
-            : d,
-        ),
-      );
-      setSelectedBulkIds([]);
-      setModalMode(null);
-      setFeedback({
-        tone: 'success',
-        title: `${ids.size} Belge Onaylandı`,
-        message: 'Kayıt kayıt audit yazıldı.',
-      });
-      return;
-    }
-    if (modalMode && modalMode !== 'approve') {
-      const meta = LIFECYCLE_META[modalMode];
-      runLifecycle(modalMode, actionReason.trim() || meta.defReason);
-    }
+  function addLineItem() {
+    if (!activeDoc) return;
+    const nextItem: InvoiceLineItem = {
+      id: `line-${Date.now()}`,
+      description: '',
+      quantity: '1',
+      unitPrice: '0.00',
+      vatRate: '20',
+      lineTotal: '0.00',
+    };
+    updateField({ lineItems: [...activeDoc.lineItems, nextItem] });
   }
 
-  const activeMeta =
-    modalMode && modalMode in LIFECYCLE_META ? LIFECYCLE_META[modalMode as LifecycleAction] : null;
+  function removeLineItem(lineId: string) {
+    if (!activeDoc || activeDoc.lineItems.length <= 1) return;
+    const nextItems = activeDoc.lineItems.filter((item) => item.id !== lineId);
+    const totals = recalculateInvoiceTotals(nextItems, activeDoc.currency);
+    updateField({
+      lineItems: nextItems,
+      subtotal: totals.subtotal,
+      vatTotal: totals.vatTotal,
+      grandTotal: totals.grandTotal,
+    });
+  }
 
-  return (
-    <div className="stack-lg">
-      <div className="page-header">
-        <div className="page-header-copy">
-          <h1>Yan Yana Belge İnceleme ve Onay Kuyruğu</h1>
-          <p className="muted text-sm">
-            <strong>{activeCompany.name}</strong> (VKN{' '}
-            <span className="mono">{activeCompany.taxId}</span>) · Toplu onay ≥ %
-            {Math.round(BULK_APPROVAL_CONFIDENCE_THRESHOLD * 100)}
-          </p>
-        </div>
-        <div className="page-actions">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            aria-pressed={shortcutsEnabled}
-            onClick={() => setShortcutsEnabled((v) => !v)}
-          >
-            Kısayollar: {shortcutsEnabled ? 'Açık' : 'Kapalı'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={companyDocs.length < 2}
-            onClick={() => moveQueue(1)}
-          >
-            Sonraki (<kbd className="kbd">N</kbd>)
-          </button>
+  function handleTotalOverride(field: 'subtotal' | 'vatTotal', value: string) {
+    if (!activeDoc) return;
+    const norm = normalizeDecimalInput(value);
+    const sub =
+      field === 'subtotal'
+        ? safeMoney(norm, activeDoc.currency)
+        : safeMoney(activeDoc.subtotal, activeDoc.currency);
+    const vat =
+      field === 'vatTotal'
+        ? safeMoney(norm, activeDoc.currency)
+        : safeMoney(activeDoc.vatTotal, activeDoc.currency);
+    updateField({
+      [field]: norm,
+      grandTotal: sub.add(vat).toFixed(),
+    });
+  }
+
+  function handleSaveDraft() {
+    if (!activeDoc) return;
+    updateDocument(activeDoc.id, { status: 'pending_review' });
+    setNotice({ tone: 'success', text: 'Belge taslağı kaydedildi.' });
+  }
+
+  function handleReject() {
+    if (!activeDoc) return;
+    updateDocument(activeDoc.id, { status: 'rejected' });
+    setNotice({ tone: 'warning', text: 'Belge reddedildi olarak işaretlendi.' });
+  }
+
+  function handleCreateAccountingEntry() {
+    if (!activeDoc) return;
+    const grand = safeMoney(activeDoc.grandTotal, activeDoc.currency);
+    if (grand.isZero() || grand.isNegative()) {
+      setNotice({
+        tone: 'danger',
+        text: 'Muhasebe kaydı oluşturmak için geçerli bir fatura tutarı girin.',
+      });
+      return;
+    }
+    const created = createJournalFromDocument(activeDoc.id);
+    if (!created) {
+      setNotice({
+        tone: 'danger',
+        text: 'Dengeli yevmiye satırları oluşturulamadı. Tutar ve hesap kodlarını kontrol edin.',
+      });
+      return;
+    }
+    setNotice({
+      tone: 'success',
+      text: `${created.voucherNo} numaralı yevmiye fişi oluşturuldu.`,
+      showEntriesLink: true,
+    });
+  }
+
+  if (!activeDoc) {
+    return (
+      <div className="page-stack">
+        <div className="page-header">
+          <div className="page-header-copy">
+            <h1>Belge ve OCR İnceleme</h1>
+            <p className="page-subtitle">Fatura verilerini kontrol edin ve muhasebeleştirin.</p>
+          </div>
           <button
             type="button"
             className="btn btn-primary"
-            disabled={bulkEligibleDocs.length === 0}
-            onClick={() => {
-              if (activeBulkSelection.length === 0)
-                setSelectedBulkIds(bulkEligibleDocs.map((d) => d.id));
-              setModalMode('bulk');
-            }}
+            onClick={() => setUploadModalOpen(true)}
           >
-            Toplu Onay ({bulkEligibleDocs.length})
+            <PlusIcon />
+            <span>Yeni Belge Yükle</span>
           </button>
+        </div>
+
+        <section className="card">
+          <div className="empty-state">
+            <div className="empty-state-icon">
+              <ScanReviewIcon size={22} />
+            </div>
+            <div className="stack-xs">
+              <strong className="text-sm">İncelenecek belge bulunmuyor</strong>
+              <p className="text-xs muted">
+                Kendi XML, PDF veya görsel faturanızı yükleyin; önizleme ve çıkarılan alanlar burada
+                yan yana açılır.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setUploadModalOpen(true)}
+            >
+              <PlusIcon size={14} />
+              <span>Yeni Belge Yükle</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  const isApproved = activeDoc.status === 'approved';
+  const cleanVkn = activeDoc.supplierTaxId.replace(/\D/g, '');
+  const canSaveRule =
+    !isApproved &&
+    (cleanVkn.length === 10 || cleanVkn.length === 11) &&
+    !rules.some((r) => r.taxId === cleanVkn && r.direction === activeDoc.direction);
+
+  function handleQuickSaveRule() {
+    if (!activeDoc || !canSaveRule) return;
+    addRule({
+      name: activeDoc.supplierName.trim() || `VKN ${cleanVkn}`,
+      taxId: cleanVkn,
+      direction: activeDoc.direction,
+      expenseAccountCode: activeDoc.expenseAccountCode,
+      vatAccountCode: activeDoc.vatAccountCode,
+      counterpartyAccountCode: activeDoc.counterpartyAccountCode,
+    });
+    setNotice({ tone: 'success', text: 'Bu firma için hesap eşlemesi kural olarak kaydedildi.' });
+  }
+
+  return (
+    <div className="page-stack">
+      <div className="page-header">
+        <div className="page-header-copy">
+          <h1>Belge ve OCR İnceleme</h1>
+          <p className="page-subtitle">Belge verilerini doğrulayın ve muhasebe kaydına aktarın.</p>
+        </div>
+
+        <div className="page-actions">
+          {documents.length > 1 ? (
+            <select
+              aria-label="İncelenecek belge seç"
+              className="select filter-select"
+              value={activeDoc.id}
+              onChange={(e) => selectDocument(e.target.value)}
+            >
+              {documents.map((doc) => (
+                <option key={doc.id} value={doc.id}>
+                  {doc.invoiceNo || doc.fileName}
+                </option>
+              ))}
+            </select>
+          ) : null}
+
+          <div className="status-pill-header">
+            <span
+              className={isApproved ? 'status-dot' : 'status-dot status-dot-warning'}
+              aria-hidden="true"
+            />
+            <span>
+              {isApproved ? 'Muhasebeleştirildi' : SOURCE_LABELS[activeDoc.extractionSource]}
+              {' • '}
+              <span className="mono">{activeDoc.invoiceNo || activeDoc.fileName}</span>
+            </span>
+          </div>
         </div>
       </div>
 
-      {feedback ? (
-        <ToastBanner
-          tone={feedback.tone}
-          title={feedback.title}
-          message={feedback.message}
-          onDismiss={() => setFeedback(null)}
-        />
-      ) : null}
-
-      {!selectedDoc ? (
-        <div className="card">
-          <p className="muted">İnceleme bekleyen belge yok.</p>
-        </div>
-      ) : (
-        <div className="review-layout">
-          <aside aria-label="İnceleme kuyruğu" className="card stack-sm">
-            <div className="card-header">
-              <h2>Kuyruk ({companyDocs.length})</h2>
-              <span className="text-xs muted">
-                {currentIndex + 1}/{companyDocs.length}
-              </span>
-            </div>
-            <ul className="queue-list">
-              {companyDocs.map((doc) => {
-                const isSel = doc.id === selectedDoc.id;
-                const bulk = evaluateBulkApprovalEligibility(doc);
-                const docFlags = deriveDocumentReviewFlags(doc);
-                return (
-                  <li key={doc.id} className="stack-sm">
-                    <button
-                      type="button"
-                      className={isSel ? 'queue-item-btn queue-item-selected' : 'queue-item-btn'}
-                      aria-current={isSel ? 'true' : undefined}
-                      onClick={() => {
-                        setSelectedDocId(doc.id);
-                        setActiveFieldKey(null);
-                        setAckRegulatory(false);
-                      }}
-                    >
-                      <span className="mono text-sm">
-                        <strong>{doc.documentNo}</strong>
-                      </span>
-                      <span className="text-xs">{doc.counterpartyName}</span>
-                      <span className="row-wrap">
-                        <DocumentStatusBadge status={doc.status} />
-                        <ConfidenceBadge confidence={doc.overallConfidence} />
-                        {docFlags.length > 0 ? (
-                          <StatusBadge tone="warning" symbol="⚑" label={`${docFlags.length}`} />
-                        ) : null}
-                      </span>
-                      <span className="mono text-xs muted">
-                        {doc.totalAmount} {doc.currency} · v{doc.revisionNumber ?? 1}
-                      </span>
-                    </button>
-                    {bulk.eligible ? (
-                      <label className="checkbox-row text-xs">
-                        <input
-                          type="checkbox"
-                          checked={activeBulkSelection.includes(doc.id)}
-                          onChange={() =>
-                            setSelectedBulkIds((p) =>
-                              p.includes(doc.id) ? p.filter((x) => x !== doc.id) : [...p, doc.id],
-                            )
-                          }
-                        />
-                        <span>Toplu onay</span>
-                      </label>
-                    ) : (
-                      <span className="text-xs muted">{bulk.reasons[0]}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </aside>
-
-          <SafeDocumentPreview
-            document={selectedDoc}
-            activeFieldKey={activeFieldKey}
-            onSelectField={setActiveFieldKey}
-          />
-
-          <div className="stack-md">
-            <section aria-labelledby="flags-h" className="card stack-sm">
-              <div className="card-header">
-                <h2 id="flags-h">Kapsam ve İnceleme Bayrakları</h2>
-                <div className="row-wrap">
-                  <StatusBadge
-                    tone="neutral"
-                    symbol="§"
-                    label={RECORD_LABELS[resolveRecordDraftType(selectedDoc)]}
-                  />
-                  <StatusBadge
-                    tone="info"
-                    symbol="v"
-                    label={`Rev v${selectedDoc.revisionNumber ?? 1} #${selectedDoc.version ?? 1}`}
-                  />
-                  <DocumentStatusBadge status={selectedDoc.status} />
-                </div>
-              </div>
-              {reviewFlags.length === 0 ? (
-                <div className="banner banner-success">
-                  <span>
-                    Açık uyarı yok; insan onayı sunucu tarafında zorunludur (Kural{' '}
-                    {selectedDoc.ruleVersion}).
-                  </span>
-                </div>
-              ) : (
-                reviewFlags.map((flag) => (
-                  <div
-                    key={`${flag.code}-${flag.message}`}
-                    className={
-                      flag.severity === 'error' ? 'banner banner-danger' : 'banner banner-warning'
-                    }
-                  >
-                    <div className="stack-sm">
-                      <div className="row-wrap">
-                        <StatusBadge
-                          tone={flag.severity === 'error' ? 'danger' : 'warning'}
-                          symbol={flag.blockingForApproval ? '⊘' : '!'}
-                          label={flag.label}
-                        />
-                        {flag.fieldKey ? (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => setActiveFieldKey(flag.fieldKey ?? null)}
-                          >
-                            Alanı Göster
-                          </button>
-                        ) : null}
-                      </div>
-                      <span className="text-sm">
-                        {flag.message} ({flag.remediation})
-                      </span>
-                    </div>
-                  </div>
-                ))
-              )}
-            </section>
-
-            <section aria-labelledby="fields-h" className="card stack-md">
-              <div className="card-header">
-                <h2 id="fields-h">Çıkarılan Alanlar</h2>
-                <span className="text-xs muted">Kaynak &amp; güven izlenebilirliği</span>
-              </div>
-              <div className="stack-sm">
-                {selectedDoc.fields.map((field) => {
-                  const isEdited = field.value !== field.originalValue;
-                  const inputId = `field-${selectedDoc.id}-${field.key}`;
-                  return (
-                    <div
-                      key={field.key}
-                      className={`field-card ${activeFieldKey === field.key ? 'field-card-active' : ''} ${isEdited ? 'field-card-edited' : ''} ${field.confidence < 0.8 && !isEdited ? 'field-card-low' : ''}`}
-                    >
-                      <div className="card-header">
-                        <label htmlFor={inputId} className="form-label">
-                          {field.label}
-                        </label>
-                        <div className="row-wrap">
-                          <StatusBadge
-                            tone="neutral"
-                            symbol="◎"
-                            label={TIER_LABELS[field.sourceTier]}
-                          />
-                          <ConfidenceBadge confidence={field.confidence} />
-                        </div>
-                      </div>
-                      <input
-                        id={inputId}
-                        type="text"
-                        inputMode={field.key.includes('amount') ? 'decimal' : 'text'}
-                        className="input input-compact mono"
-                        value={field.value}
-                        disabled={lockedEdit}
-                        onFocus={() => setActiveFieldKey(field.key)}
-                        onChange={(e) =>
-                          updateFieldValue(selectedDoc.id, field.key, e.target.value)
-                        }
-                      />
-                      <div className="row-wrap text-xs muted">
-                        <span>{field.sourceRef}</span>
-                        {isEdited && !lockedEdit ? (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() =>
-                              updateFieldValue(selectedDoc.id, field.key, field.originalValue)
-                            }
-                          >
-                            Orijinale Dön
-                          </button>
-                        ) : null}
-                      </div>
-                      {field.warning ? (
-                        <p className="field-error" role="status">
-                          {field.warning}
-                        </p>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            <section aria-labelledby="journal-h" className="card stack-md">
-              <div className="card-header">
-                <h2 id="journal-h">Yevmiye Fişi Taslağı</h2>
-                {journalValidation.balanced ? (
-                  <StatusBadge tone="success" symbol="=" label="Borç = Alacak" />
-                ) : (
-                  <StatusBadge tone="danger" symbol="≠" label="Dengesiz" />
-                )}
-              </div>
-              {selectedDoc.journalLines.length === 0 ? (
-                <div className="banner banner-info">
-                  <span>Bu belge için yevmiye satırı üretilmedi.</span>
-                </div>
-              ) : (
-                <div
-                  className="table-wrapper"
-                  tabIndex={0}
-                  role="region"
-                  aria-labelledby="journal-h"
-                >
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Hesap</th>
-                        <th scope="col">Kaynak &amp; Kural</th>
-                        <th scope="col" className="text-right">
-                          Borç
-                        </th>
-                        <th scope="col" className="text-right">
-                          Alacak
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {selectedDoc.journalLines.map((line) => (
-                        <tr key={line.id}>
-                          <th scope="row">
-                            <input
-                              aria-label="Hesap kodu"
-                              type="text"
-                              className="input input-compact mono"
-                              value={line.accountCode}
-                              disabled={lockedEdit}
-                              onChange={(e) =>
-                                updateJournalLine(selectedDoc.id, line.id, {
-                                  accountCode: e.target.value,
-                                })
-                              }
-                            />
-                          </th>
-                          <td>
-                            <div className="stack-sm">
-                              <span className="text-sm">{line.accountName}</span>
-                              <span className="text-xs muted">{line.provenance}</span>
-                              {line.sourceFieldKey ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary btn-sm"
-                                  onClick={() => setActiveFieldKey(line.sourceFieldKey ?? null)}
-                                >
-                                  Alan: {line.sourceFieldKey}
-                                </button>
-                              ) : null}
-                            </div>
-                          </td>
-                          <td className="text-right">
-                            <input
-                              aria-label="Borç"
-                              type="text"
-                              inputMode="decimal"
-                              className="input input-compact mono text-right"
-                              value={line.debit}
-                              disabled={lockedEdit}
-                              onChange={(e) =>
-                                updateJournalLine(selectedDoc.id, line.id, {
-                                  debit: e.target.value,
-                                })
-                              }
-                            />
-                          </td>
-                          <td className="text-right">
-                            <input
-                              aria-label="Alacak"
-                              type="text"
-                              inputMode="decimal"
-                              className="input input-compact mono text-right"
-                              value={line.credit}
-                              disabled={lockedEdit}
-                              onChange={(e) =>
-                                updateJournalLine(selectedDoc.id, line.id, {
-                                  credit: e.target.value,
-                                })
-                              }
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              <div className="card-subtle row-wrap text-sm">
-                <span>
-                  Borç:{' '}
-                  <strong className="mono">
-                    {journalValidation.totalDebit} {selectedDoc.currency}
-                  </strong>
-                </span>
-                <span>
-                  Alacak:{' '}
-                  <strong className="mono">
-                    {journalValidation.totalCredit} {selectedDoc.currency}
-                  </strong>
-                </span>
-                <span>
-                  Fark: <strong className="mono">{journalValidation.difference}</strong>
-                </span>
-              </div>
-
-              {singleCheck.requiresRegulatoryAck && !lockedEdit ? (
-                <label className="checkbox-row text-sm">
-                  <input
-                    type="checkbox"
-                    checked={ackRegulatory}
-                    onChange={(e) => setAckRegulatory(e.target.checked)}
-                  />
-                  <span>Mevzuat kararını (tevkifat/istisna/kur) inceledim ve onaylıyorum.</span>
-                </label>
-              ) : null}
-
-              <div className="row-wrap">
-                {selectedDoc.status === 'approved' ? (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => {
-                        setActionReason('');
-                        setModalMode('revoke_approval');
-                      }}
-                    >
-                      Onayı Geri Al
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => runLifecycle('mark_exported', 'Export kapısı doğrulandı')}
-                    >
-                      Dışa Aktarmaya Gönder
-                    </button>
-                  </>
-                ) : selectedDoc.status === 'exported' ? (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => {
-                      setActionReason('');
-                      setModalMode('open_exported_revision');
-                    }}
-                  >
-                    Yeni Sürüm Aç (Uyarılı)
-                  </button>
-                ) : selectedDoc.status === 'rejected' ? (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => {
-                      setActionReason('');
-                      setModalMode('reopen');
-                    }}
-                  >
-                    Yeniden İncelemeye Al
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={!singleCheck.eligible}
-                      onClick={() => {
-                        setActionReason('Belge doğrulandı.');
-                        setModalMode('approve');
-                      }}
-                    >
-                      Onayla (<kbd className="kbd">A</kbd>)
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
-                      onClick={() => {
-                        setActionReason('');
-                        setModalMode('reject');
-                      }}
-                    >
-                      Reddet
-                    </button>
-                  </>
-                )}
-              </div>
-              {singleCheck.blockingReasons[0] && !lockedEdit ? (
-                <p className="text-xs muted">{singleCheck.blockingReasons[0]}</p>
-              ) : null}
-            </section>
-
-            <section aria-labelledby="audit-h" className="card stack-sm">
-              <div className="card-header">
-                <h2 id="audit-h">Açıklamalar ve Audit Geçmişi</h2>
-                <span className="text-xs muted">{(selectedDoc.auditTrail ?? []).length} kayıt</span>
-              </div>
-              <div className="row-wrap">
-                <select
-                  aria-label="Kategori"
-                  className="input input-compact"
-                  value={commentCat}
-                  onChange={(e) => setCommentCat(e.target.value as DraftComment['category'])}
-                >
-                  <option value="review_note">İnceleme Notu</option>
-                  <option value="correction_explanation">Düzeltme</option>
-                  <option value="regulatory_note">Mevzuat</option>
-                </select>
-                <input
-                  aria-label="Açıklama"
-                  type="text"
-                  className="input input-compact"
-                  placeholder="Not ekleyin..."
-                  value={commentBody}
-                  onChange={(e) => setCommentBody(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={commentBody.trim().length < 2}
-                  onClick={addComment}
-                >
-                  Ekle
-                </button>
-              </div>
-              {(selectedDoc.comments ?? []).map((c) => (
-                <p key={c.id} className="text-xs">
-                  <strong>{c.author}</strong>: {c.body}
-                </p>
-              ))}
-              {(selectedDoc.auditTrail ?? []).map((a) => (
-                <p key={a.id} className="text-xs muted">
-                  <strong>{AUDIT_LABELS[a.action]}</strong> · v{a.revisionNumber} (#{a.version}) ·{' '}
-                  {a.actor} · {a.reason} ({a.beforeSummary ?? '-'} → {a.afterSummary})
-                </p>
-              ))}
-            </section>
+      {notice ? (
+        <div className={`banner banner-${notice.tone}`} role="status">
+          <span>{notice.text}</span>
+          <div className="row-wrap">
+            {notice.showEntriesLink ? (
+              <Link href="/entries" className="btn btn-primary btn-sm">
+                Muhasebe Kayıtlarına Git
+              </Link>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setNotice(null)}
+            >
+              Kapat
+            </button>
           </div>
         </div>
-      )}
+      ) : null}
 
-      <ConfirmDialog
-        open={modalMode !== null}
-        title={
-          modalMode === 'approve'
-            ? 'Yevmiye Fişini Onayla'
-            : modalMode === 'bulk'
-              ? `Toplu Onay (${activeBulkSelection.length} Belge)`
-              : (activeMeta?.title ?? 'Onay')
-        }
-        confirmLabel={
-          modalMode === 'approve'
-            ? 'Açık Onay Ver'
-            : modalMode === 'bulk'
-              ? `${activeBulkSelection.length} Belgeyi Onayla`
-              : (activeMeta?.confirm ?? 'Onayla')
-        }
-        confirmTone={activeMeta?.tone ?? 'primary'}
-        onConfirm={handleModalConfirm}
-        onCancel={() => setModalMode(null)}
-      >
-        {modalMode === 'bulk' ? (
-          <p>
-            Yalnızca eşik üstü, uyarısız ve Borç=Alacak belgeler sunucu doğrulamasıyla kayıt kayıt
-            onaylanır.
-          </p>
-        ) : (
-          <>
-            <p>
-              {modalMode === 'approve' && selectedDoc
-                ? `${selectedDoc.documentNo} · ${journalValidation.totalDebit} ${selectedDoc.currency}`
-                : activeMeta?.desc}
-            </p>
-            <label htmlFor="modal-reason" className="form-label">
-              Gerekçe
-            </label>
-            <input
-              id="modal-reason"
-              type="text"
-              className="input input-compact"
-              value={actionReason}
-              onChange={(e) => setActionReason(e.target.value)}
-            />
-          </>
-        )}
-      </ConfirmDialog>
+      <div className="split-review-grid">
+        <DocumentViewer
+          document={activeDoc}
+          onRotate={(nextRotation) => updateField({ previewRotation: nextRotation })}
+        />
+
+        <section className="card" aria-label="Çıkarılan Veriler">
+          <div className="card-section-header">
+            <h2>Çıkarılan Veriler</h2>
+            <select
+              aria-label="Fatura yönü"
+              className="select input-compact input-inline"
+              value={activeDoc.direction}
+              disabled={isApproved}
+              onChange={(e) => handleDirectionChange(e.target.value as InvoiceDirection)}
+            >
+              <option value="purchase">Alış Faturası</option>
+              <option value="sale">Satış Faturası</option>
+            </select>
+          </div>
+
+          <div className="card-pad stack-lg">
+            {/* Satıcı Bilgileri */}
+            <div className="stack-sm">
+              <h3 className="text-sm font-semibold">
+                {activeDoc.direction === 'purchase' ? 'Satıcı Bilgileri' : 'Müşteri Bilgileri'}
+              </h3>
+
+              <div className="form-field">
+                <label htmlFor="rev-supplier-name" className="form-label">
+                  Firma Ünvanı
+                </label>
+                <input
+                  id="rev-supplier-name"
+                  type="text"
+                  className="input"
+                  placeholder="Firma adını girin"
+                  value={activeDoc.supplierName}
+                  disabled={isApproved}
+                  onChange={(e) => updateField({ supplierName: e.target.value })}
+                />
+              </div>
+
+              <div className="three-col-grid">
+                <div className="form-field">
+                  <label htmlFor="rev-tax-id" className="form-label">
+                    Vergi Kimlik No
+                  </label>
+                  <input
+                    id="rev-tax-id"
+                    type="text"
+                    inputMode="numeric"
+                    className="input mono"
+                    placeholder="10 veya 11 hane"
+                    value={activeDoc.supplierTaxId}
+                    disabled={isApproved}
+                    onChange={(e) => updateField({ supplierTaxId: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="rev-invoice-no" className="form-label">
+                    Fatura No
+                  </label>
+                  <input
+                    id="rev-invoice-no"
+                    type="text"
+                    className="input mono"
+                    value={activeDoc.invoiceNo}
+                    disabled={isApproved}
+                    onChange={(e) => updateField({ invoiceNo: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="rev-invoice-date" className="form-label">
+                    Tarih
+                  </label>
+                  <input
+                    id="rev-invoice-date"
+                    type="date"
+                    className="input tabular"
+                    value={activeDoc.invoiceDate}
+                    disabled={isApproved}
+                    onChange={(e) => updateField({ invoiceDate: e.target.value })}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Kalemler */}
+            <div className="stack-sm">
+              <div className="row-between">
+                <h3 className="text-sm font-semibold">Kalemler</h3>
+                {!isApproved ? (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={addLineItem}>
+                    <PlusIcon size={14} />
+                    <span>Kalem Ekle</span>
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="table-scroll">
+                <table className="items-edit-table">
+                  <thead>
+                    <tr>
+                      <th>Açıklama</th>
+                      <th>Miktar</th>
+                      <th>Birim</th>
+                      <th>KDV %</th>
+                      <th className="text-right">Toplam</th>
+                      <th aria-label="Sil" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeDoc.lineItems.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <input
+                            type="text"
+                            aria-label="Kalem açıklaması"
+                            className="input input-compact"
+                            placeholder="Ürün veya hizmet"
+                            value={item.description}
+                            disabled={isApproved}
+                            onChange={(e) =>
+                              handleLineChange(item.id, 'description', e.target.value)
+                            }
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            aria-label="Miktar"
+                            className="input input-compact tabular"
+                            value={item.quantity}
+                            disabled={isApproved}
+                            onChange={(e) => handleLineChange(item.id, 'quantity', e.target.value)}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            aria-label="Birim fiyat"
+                            className="input input-compact tabular"
+                            value={item.unitPrice}
+                            disabled={isApproved}
+                            onChange={(e) => handleLineChange(item.id, 'unitPrice', e.target.value)}
+                          />
+                        </td>
+                        <td>
+                          <select
+                            aria-label="KDV oranı"
+                            className="select input-compact tabular"
+                            value={item.vatRate}
+                            disabled={isApproved}
+                            onChange={(e) => handleLineChange(item.id, 'vatRate', e.target.value)}
+                          >
+                            <option value="0">%0</option>
+                            <option value="1">%1</option>
+                            <option value="10">%10</option>
+                            <option value="20">%20</option>
+                          </select>
+                        </td>
+                        <td className="text-right tabular font-medium">
+                          {formatMoneyTr(item.lineTotal, activeDoc.currency)}
+                        </td>
+                        <td>
+                          {!isApproved && activeDoc.lineItems.length > 1 ? (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-icon"
+                              aria-label="Kalemi sil"
+                              onClick={() => removeLineItem(item.id)}
+                            >
+                              <TrashIcon size={14} />
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="summary-box">
+                <div className="summary-row">
+                  <span>Ara Toplam</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label="Ara Toplam"
+                    className="input input-compact input-inline text-right tabular"
+                    value={activeDoc.subtotal}
+                    disabled={isApproved}
+                    onChange={(e) => handleTotalOverride('subtotal', e.target.value)}
+                  />
+                </div>
+                <div className="summary-row">
+                  <span>KDV Toplamı</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label="KDV Toplamı"
+                    className="input input-compact input-inline text-right tabular"
+                    value={activeDoc.vatTotal}
+                    disabled={isApproved}
+                    onChange={(e) => handleTotalOverride('vatTotal', e.target.value)}
+                  />
+                </div>
+                <div className="summary-row summary-row-total">
+                  <span>Genel Toplam</span>
+                  <span className="tabular">
+                    {formatMoneyTr(activeDoc.grandTotal, activeDoc.currency)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Hesap Eşleşmesi */}
+            <div className="stack-sm">
+              <div className="row-between">
+                <h3 className="text-sm font-semibold">Muhasebe Hesapları</h3>
+                {canSaveRule ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={handleQuickSaveRule}
+                  >
+                    Bu VKN için hatırla
+                  </button>
+                ) : null}
+              </div>
+              <div className="three-col-grid">
+                <div className="form-field">
+                  <label htmlFor="acc-exp" className="form-label">
+                    {activeDoc.direction === 'purchase' ? 'Gider Hesabı' : 'Gelir Hesabı'}
+                  </label>
+                  <AccountSelect
+                    id="acc-exp"
+                    className="select input-compact"
+                    value={activeDoc.expenseAccountCode}
+                    disabled={isApproved}
+                    accounts={accounts}
+                    onChange={(v) => updateField({ expenseAccountCode: v })}
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="acc-vat" className="form-label">
+                    KDV Hesabı
+                  </label>
+                  <AccountSelect
+                    id="acc-vat"
+                    className="select input-compact"
+                    value={activeDoc.vatAccountCode}
+                    disabled={isApproved}
+                    accounts={accounts}
+                    onChange={(v) => updateField({ vatAccountCode: v })}
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label htmlFor="acc-cari" className="form-label">
+                    Cari Hesap
+                  </label>
+                  <AccountSelect
+                    id="acc-cari"
+                    className="select input-compact"
+                    value={activeDoc.counterpartyAccountCode}
+                    disabled={isApproved}
+                    accounts={accounts}
+                    onChange={(v) => updateField({ counterpartyAccountCode: v })}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="review-footer-actions">
+            {isApproved ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    reopenDocument(activeDoc.id);
+                    setNotice({ tone: 'warning', text: 'Belge tekrar düzenlemeye açıldı.' });
+                  }}
+                >
+                  Düzenlemeye Al
+                </button>
+                <Link href="/entries" className="btn btn-primary">
+                  Muhasebe Kaydını Görüntüle
+                </Link>
+              </>
+            ) : (
+              <>
+                <button type="button" className="btn btn-ghost" onClick={handleReject}>
+                  Reddet
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={handleSaveDraft}>
+                  Taslağı Kaydet
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!journalPreview?.balanced}
+                  onClick={handleCreateAccountingEntry}
+                >
+                  Muhasebe Kaydı Oluştur
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
+  );
+}
+
+export default function ReviewPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="card card-pad">
+          <p className="text-sm muted">Yükleniyor...</p>
+        </div>
+      }
+    >
+      <ReviewWorkspaceInner />
+    </Suspense>
   );
 }

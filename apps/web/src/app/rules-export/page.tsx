@@ -1,507 +1,313 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { AccountSelect } from '../../components/ui/AccountSelect';
+import { ExportIcon, PlusIcon, TrashIcon } from '../../components/ui/Icons';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { ToastBanner } from '../../components/ui/ToastBanner';
-import { dryRunAccountingRule, escapeSpreadsheetCell } from '../../lib/journal-draft';
 import {
-  DRAFT_EXPORT_MAPPINGS,
-  SYNTHETIC_DOCUMENTS,
-  SYNTHETIC_RULES,
-} from '../../lib/prototype-data';
-import type { AccountingRule } from '../../lib/prototype-types';
+  buildJournalExportContent,
+  triggerBrowserDownload,
+  type ExportFormat,
+} from '../../lib/export-csv';
+import { todayIsoDate } from '../../lib/invoice-parser';
 import { useWorkspace } from '../../lib/workspace-context';
-
-const EXPORT_PROFILE_OPTIONS: ReadonlyArray<readonly [string, string]> = [
-  ['LEDGERA_STANDARD_XLSX_V1', 'Standart Excel (.xlsx) v1'],
-  ['LEDGERA_STANDARD_CSV_UTF8_V1', 'Standart CSV (UTF-8) v1'],
-  ['LEDGERA_STANDARD_CSV_TR_EXCEL_V1', 'Standart CSV (TR Excel) v1'],
-  ['ZIRVE_V1_PENDING', 'Zirve (Kilitli)'],
-  ['LOGO_V1_PENDING', 'Logo (Kilitli)'],
-  ['LUCA_V1_PENDING', 'Luca (Kilitli)'],
-];
+import type { InvoiceDirection } from '../../lib/workspace-types';
 
 export default function RulesAndExportPage() {
-  const { activeTenant, activeCompany, announce } = useWorkspace();
+  const { journalEntries, accounts, rules, profile, addRule, deleteRule, markEntriesExported } =
+    useWorkspace();
 
-  const [rules, setRules] = useState<readonly AccountingRule[]>(SYNTHETIC_RULES);
-  const [ruleName, setRuleName] = useState('Sentetik Hızlı Kargo Alış Kuralı');
-  const [matchTaxId, setMatchTaxId] = useState('5555555555');
-  const [direction, setDirection] = useState<'purchase' | 'sale'>('purchase');
-  const [expenseAccount, setExpenseAccount] = useState('760.01.005');
-  const [vatAccount, setVatAccount] = useState('191.20');
-  const [counterpartyAccount, setCounterpartyAccount] = useState('320.01.055');
-  const [sampleDocId, setSampleDocId] = useState<string>('doc-syn-002');
-  const [formError, setFormError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('csv_tr_excel');
+  const [notice, setNotice] = useState<string | null>(null);
 
-  // Formül enjeksiyonu önizleme testi ve sürümlü dışa aktarma profili seçimi (ADR-0015)
-  const [selectedProfile, setSelectedProfile] = useState<string>('LEDGERA_STANDARD_XLSX_V1');
-  const [importConfirmed, setImportConfirmed] = useState(false);
-  const [sampleExportDescription, setSampleExportDescription] = useState(
-    '=HYPERLINK("http://ornek.invalid","Tehlikeli Formül Testi")',
+  // Firma kuralı formu
+  const [ruleName, setRuleName] = useState('');
+  const [taxId, setTaxId] = useState('');
+  const [direction, setDirection] = useState<InvoiceDirection>('purchase');
+  const [expenseAccountCode, setExpenseAccountCode] = useState(profile.defaultExpenseAccount);
+  const [vatAccountCode, setVatAccountCode] = useState(profile.defaultPurchaseVatAccount);
+  const [counterpartyAccountCode, setCounterpartyAccountCode] = useState(
+    profile.defaultVendorAccount,
   );
-  const isLockedVendorProfile = selectedProfile.endsWith('_PENDING');
+  const [ruleError, setRuleError] = useState<string | null>(null);
 
-  const companyDocs = useMemo(
-    () =>
-      SYNTHETIC_DOCUMENTS.filter(
-        (d) =>
-          d.tenantId === activeTenant.id &&
-          d.companyId === activeCompany.id &&
-          d.documentType !== 'e_dispatch',
-      ),
-    [activeTenant.id, activeCompany.id],
+  const exportableEntries = journalEntries.filter(
+    (e) => e.status === 'approved' || e.status === 'exported',
   );
 
-  const selectedSampleDoc = useMemo(
-    () => companyDocs.find((d) => d.id === sampleDocId) ?? companyDocs[0] ?? null,
-    [companyDocs, sampleDocId],
-  );
-
-  const draftRule: AccountingRule = useMemo(
-    () => ({
-      id: 'rule-draft-preview',
-      version: 'v1.5-dryrun',
-      name: ruleName.trim() || 'Adsız Taslak Kural',
-      matchTaxId: matchTaxId.trim(),
-      direction,
-      expenseOrRevenueAccount: expenseAccount.trim(),
-      vatAccount: vatAccount.trim(),
-      counterpartyAccount: counterpartyAccount.trim(),
-      active: true,
-    }),
-    [ruleName, matchTaxId, direction, expenseAccount, vatAccount, counterpartyAccount],
-  );
-
-  const dryRunResult = useMemo(
-    () => (selectedSampleDoc ? dryRunAccountingRule(draftRule, selectedSampleDoc) : null),
-    [draftRule, selectedSampleDoc],
-  );
-
-  const formulaPreview = useMemo(
-    () => escapeSpreadsheetCell(sampleExportDescription),
-    [sampleExportDescription],
-  );
-
-  function handleSaveRule(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!/^\d{10,11}$/.test(matchTaxId.trim())) {
-      setFormError(
-        'VKN/TCKN yalnızca 10 veya 11 haneli rakamlardan oluşmalıdır (sıfırlar korunur).',
-      );
-      return;
-    }
-    if (!expenseAccount.trim() || !vatAccount.trim() || !counterpartyAccount.trim()) {
-      setFormError('Gider/Gelir, KDV ve Cari hesap kodları zorunludur.');
-      return;
-    }
-
-    setFormError(null);
-    const nextVersion = `v1.${rules.length + 3}`;
-    const created: AccountingRule = {
-      ...draftRule,
-      id: `rule-${Date.now()}`,
-      version: nextVersion,
-    };
-    setRules((prev) => [created, ...prev]);
-    setSavedNotice(
-      `Yeni sürümlü kural kaydedildi (${nextVersion}): "${created.name}". Eski taslakların kural sürümü bozulmaz.`,
+  function handleExport() {
+    if (exportableEntries.length === 0) return;
+    const payload = buildJournalExportContent(exportableEntries, exportFormat);
+    const stamp = todayIsoDate();
+    triggerBrowserDownload(
+      payload.content,
+      `ledgera-yevmiye-${stamp}.${payload.extension}`,
+      payload.mimeType,
     );
-    announce(`Yeni muhasebe kuralı kaydedildi: ${created.name}`);
+    markEntriesExported(exportableEntries.map((e) => e.id));
+    setNotice(`${exportableEntries.length} muhasebe fişi dışa aktarıldı.`);
+  }
+
+  function handleAddRule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleanTax = taxId.replace(/\D/g, '');
+    if (cleanTax.length < 10 || cleanTax.length > 11) {
+      setRuleError('Geçerli bir 10 veya 11 haneli VKN/TCKN girin.');
+      return;
+    }
+    if (!ruleName.trim()) {
+      setRuleError('Kural adı zorunludur.');
+      return;
+    }
+
+    setRuleError(null);
+    addRule({
+      name: ruleName.trim(),
+      taxId: cleanTax,
+      direction,
+      expenseAccountCode,
+      vatAccountCode,
+      counterpartyAccountCode,
+    });
+    setRuleName('');
+    setTaxId('');
+    setNotice('Otomatik hesap eşleme kuralı eklendi.');
   }
 
   return (
-    <div className="stack-lg">
+    <div className="page-stack">
       <div className="page-header">
         <div className="page-header-copy">
-          <h1>Kurallar (Dry-Run) ve Dışa Aktarma</h1>
-          <p className="muted text-sm">
-            <strong>{activeCompany.name}</strong> (
-            <span className="mono">{activeCompany.taxId}</span>)
+          <h1>Dışa Aktarma ve Kurallar</h1>
+          <p className="page-subtitle">
+            Onaylı muhasebe kayıtlarını indirin ve firma bazlı hesap eşlemelerini yönetin.
           </p>
         </div>
       </div>
 
-      {savedNotice ? (
-        <ToastBanner
-          tone="success"
-          title="Kural Sürümü Kaydedildi"
-          message={savedNotice}
-          onDismiss={() => setSavedNotice(null)}
-        />
+      {notice ? (
+        <div className="banner banner-success" role="status">
+          <span>{notice}</span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setNotice(null)}
+          >
+            Kapat
+          </button>
+        </div>
       ) : null}
 
       <div className="two-col-grid">
-        {/* Kural Oluşturma + Dry-Run Testi */}
-        <section aria-labelledby="rule-editor-heading" className="card stack-md">
-          <div className="card-header">
-            <h2 id="rule-editor-heading">Muhasebe Kuralı Düzenleyici &amp; Canlı Dry-Run</h2>
-            <StatusBadge tone="info" symbol="⚙" label="Sürümlü Deterministik Kural" />
-          </div>
-
-          <form onSubmit={handleSaveRule} className="stack-md" noValidate>
-            <div className="form-field">
-              <label htmlFor="rule-name" className="form-label">
-                Kural Adı
-              </label>
-              <input
-                id="rule-name"
-                type="text"
-                className="input input-compact"
-                value={ruleName}
-                onChange={(e) => setRuleName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="two-col-grid">
-              <div className="form-field">
-                <label htmlFor="rule-tax-id" className="form-label">
-                  Karşı Taraf VKN / TCKN (10–11 hane)
-                </label>
-                <input
-                  id="rule-tax-id"
-                  type="text"
-                  inputMode="numeric"
-                  className="input input-compact mono"
-                  value={matchTaxId}
-                  onChange={(e) => setMatchTaxId(e.target.value)}
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="rule-direction" className="form-label">
-                  Belge Yönü
-                </label>
-                <select
-                  id="rule-direction"
-                  className="select input-compact"
-                  value={direction}
-                  onChange={(e) => setDirection(e.target.value as 'purchase' | 'sale')}
-                >
-                  <option value="purchase">Alış / Gider (purchase)</option>
-                  <option value="sale">Satış / Gelir (sale)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="two-col-grid">
-              <div className="form-field">
-                <label htmlFor="rule-exp-acc" className="form-label">
-                  Gider / Gelir Hesap Kodu
-                </label>
-                <input
-                  id="rule-exp-acc"
-                  type="text"
-                  className="input input-compact mono"
-                  value={expenseAccount}
-                  onChange={(e) => setExpenseAccount(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="rule-vat-acc" className="form-label">
-                  KDV Hesap Kodu
-                </label>
-                <input
-                  id="rule-vat-acc"
-                  type="text"
-                  className="input input-compact mono"
-                  value={vatAccount}
-                  onChange={(e) => setVatAccount(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="form-field">
-              <label htmlFor="rule-cari-acc" className="form-label">
-                Cari Hesap Kodu (Eşleşme yoksa yeni kart uydurulmaz)
-              </label>
-              <input
-                id="rule-cari-acc"
-                type="text"
-                className="input input-compact mono"
-                value={counterpartyAccount}
-                onChange={(e) => setCounterpartyAccount(e.target.value)}
-                required
-              />
-            </div>
-
-            {formError ? (
-              <div className="banner banner-danger" role="alert">
-                <span>{formError}</span>
-              </div>
-            ) : null}
-
-            <div className="card-subtle stack-sm">
-              <div className="form-field">
-                <label htmlFor="dry-run-doc" className="form-label">
-                  Kuralı Test Et (Dry-Run) — Örnek Belge Seçin
-                </label>
-                <select
-                  id="dry-run-doc"
-                  className="select input-compact"
-                  value={selectedSampleDoc?.id ?? ''}
-                  onChange={(e) => setSampleDocId(e.target.value)}
-                >
-                  {companyDocs.map((doc) => (
-                    <option key={doc.id} value={doc.id}>
-                      {doc.documentNo} — {doc.counterpartyName} (VKN {doc.counterpartyTaxId} ·{' '}
-                      {doc.totalAmount} {doc.currency})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {dryRunResult ? (
-                <div className="stack-sm">
-                  <div
-                    className={
-                      dryRunResult.matched ? 'banner banner-success' : 'banner banner-warning'
-                    }
-                    role="status"
-                  >
-                    <span>{dryRunResult.summary}</span>
-                  </div>
-
-                  {dryRunResult.matched ? (
-                    <div
-                      className="table-wrapper"
-                      tabIndex={0}
-                      role="region"
-                      aria-label="Dry-run yevmiye önizlemesi"
-                    >
-                      <table className="data-table">
-                        <caption className="visually-hidden">
-                          Kural dry-run önizleme satırları
-                        </caption>
-                        <thead>
-                          <tr>
-                            <th scope="col">Hesap</th>
-                            <th scope="col">Açıklama</th>
-                            <th scope="col" className="text-right">
-                              Borç
-                            </th>
-                            <th scope="col" className="text-right">
-                              Alacak
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {dryRunResult.previewLines.map((line) => (
-                            <tr key={line.id}>
-                              <th scope="row" className="mono">
-                                {line.accountCode}
-                              </th>
-                              <td className="text-xs">{line.description}</td>
-                              <td className="mono text-right">{line.debit}</td>
-                              <td className="mono text-right">{line.credit}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-
-            <div className="row-wrap">
-              <button type="submit" className="btn btn-primary">
-                Yeni Sürüm Kaydet
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* Dışa Aktarma Profili (ADR-0015 Vendor-Bağımsız Excel/CSV v1) */}
-        <section aria-labelledby="export-profile-heading" className="card stack-md">
-          <div className="card-header">
-            <h2 id="export-profile-heading">Dışa Aktarma Profili</h2>
+        {/* Dışa Aktarma Kartı */}
+        <section className="card card-pad stack-md" aria-labelledby="exp-title">
+          <div className="row-between">
+            <h2 id="exp-title">Muhasebe Kayıtlarını Dışa Aktar</h2>
             <StatusBadge
-              tone={isLockedVendorProfile ? 'warning' : 'success'}
-              symbol={isLockedVendorProfile ? '🔒' : '✓'}
-              label={isLockedVendorProfile ? 'Kilitli' : 'v1 Aktif'}
+              tone={exportableEntries.length > 0 ? 'success' : 'neutral'}
+              label={`${exportableEntries.length} fiş hazır`}
             />
           </div>
 
           <div className="form-field">
-            <label htmlFor="export-profile-select" className="form-label">
-              Profil
+            <label htmlFor="export-format" className="form-label">
+              Dosya Biçimi
             </label>
             <select
-              id="export-profile-select"
-              className="select input-compact"
-              value={selectedProfile}
-              onChange={(e) => {
-                setSelectedProfile(e.target.value);
-                setImportConfirmed(false);
-              }}
+              id="export-format"
+              className="select"
+              value={exportFormat}
+              onChange={(e) => setExportFormat(e.target.value as ExportFormat)}
             >
-              {EXPORT_PROFILE_OPTIONS.map(([code, label]) => (
-                <option key={code} value={code}>
-                  {label}
-                </option>
-              ))}
+              <option value="csv_tr_excel">Excel Uyumlu CSV (TR · Noktalı Virgül)</option>
+              <option value="csv_utf8">Standart CSV (UTF-8)</option>
+              <option value="json">JSON Veri Aktarımı</option>
             </select>
-          </div>
-
-          <div
-            className={isLockedVendorProfile ? 'banner banner-warning' : 'banner banner-success'}
-            role="status"
-          >
-            <span>
-              {isLockedVendorProfile
-                ? 'Resmî şablon olmadan sütun üretilmez (ADR-0001).'
-                : 'Evrensel 17 sütunlu şablon: yalnızca onaylılar, manifest ve süreli indirme.'}
-            </span>
-          </div>
-
-          <div
-            className="table-wrapper"
-            tabIndex={0}
-            role="region"
-            aria-labelledby="export-profile-heading"
-          >
-            <table className="data-table data-table-responsive">
-              <thead>
-                <tr>
-                  <th scope="col">Sütun</th>
-                  <th scope="col">Kaynak</th>
-                  <th scope="col">Biçim</th>
-                  <th scope="col">Durum</th>
-                </tr>
-              </thead>
-              <tbody>
-                {DRAFT_EXPORT_MAPPINGS.map((col) => (
-                  <tr key={col.targetColumn}>
-                    <th scope="row" className="mono">
-                      {col.targetColumn}
-                    </th>
-                    <td className="mono text-xs">{col.sourceField}</td>
-                    <td className="text-xs">{col.formatRule}</td>
-                    <td>
-                      <StatusBadge
-                        tone={isLockedVendorProfile ? 'warning' : 'success'}
-                        symbol={isLockedVendorProfile ? '!' : '✓'}
-                        label={isLockedVendorProfile ? 'Kilitli' : 'v1'}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="card-subtle stack-sm">
-            <h3>Formül Kaçış Önizlemesi</h3>
-            <div className="form-field">
-              <label htmlFor="formula-test-input" className="form-label">
-                Hücre Metni
-              </label>
-              <input
-                id="formula-test-input"
-                type="text"
-                className="input input-compact mono"
-                value={sampleExportDescription}
-                onChange={(e) => setSampleExportDescription(e.target.value)}
-              />
-            </div>
-            <div className="row-wrap text-sm">
-              <code className="mono">{formulaPreview.escaped}</code>
-              <StatusBadge
-                tone={formulaPreview.wasNeutralized ? 'success' : 'neutral'}
-                symbol={formulaPreview.wasNeutralized ? '✓' : '·'}
-                label={formulaPreview.wasNeutralized ? 'Nötralize' : 'Temiz'}
-              />
-            </div>
           </div>
 
           <div className="row-wrap">
             <button
               type="button"
               className="btn btn-primary"
-              disabled={isLockedVendorProfile}
-              onClick={() => {
-                setSavedNotice(`${selectedProfile} hazır (120 sn süreli indirme).`);
-                announce(`Export hazır: ${selectedProfile}`);
-              }}
+              disabled={exportableEntries.length === 0}
+              onClick={handleExport}
             >
-              {isLockedVendorProfile ? 'Şablon Kilitli' : 'Export Üret'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={isLockedVendorProfile || importConfirmed}
-              onClick={() => {
-                setImportConfirmed(true);
-                setSavedNotice(
-                  'Aktarıldı onaylandı (EXPORTED). Hata halinde storno/yedek uygulayın.',
-                );
-              }}
-            >
-              {importConfirmed ? '✓ Aktarıldı' : 'Aktarıldı Onayla'}
+              <ExportIcon size={16} />
+              <span>Dosyayı İndir</span>
             </button>
           </div>
-          <p className="text-xs muted">
-            Geri alma: <code>FIS_GRUP_NO</code> ile açık dönemde iptal, kapalı dönemde storno.
-          </p>
+
+          {exportableEntries.length === 0 ? (
+            <p className="text-xs muted">
+              Dışa aktarmak için önce fatura yükleyip muhasebe kaydı oluşturun.
+            </p>
+          ) : null}
+        </section>
+
+        {/* Otomatik Hesap Eşleme Kuralı */}
+        <section className="card card-pad stack-md" aria-labelledby="rule-title">
+          <h2 id="rule-title">Firma Hesap Eşleme Kuralı</h2>
+
+          <form onSubmit={handleAddRule} className="stack-sm">
+            <div className="two-col-grid">
+              <div className="form-field">
+                <label htmlFor="rule-name" className="form-label">
+                  Kural Adı
+                </label>
+                <input
+                  id="rule-name"
+                  type="text"
+                  className="input"
+                  placeholder="Örn. Telekom Gideri"
+                  value={ruleName}
+                  onChange={(e) => setRuleName(e.target.value)}
+                />
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="rule-vkn" className="form-label">
+                  Firma VKN / TCKN
+                </label>
+                <input
+                  id="rule-vkn"
+                  type="text"
+                  inputMode="numeric"
+                  className="input mono"
+                  placeholder="10 veya 11 hane"
+                  value={taxId}
+                  onChange={(e) => setTaxId(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="two-col-grid">
+              <div className="form-field">
+                <label htmlFor="rule-dir" className="form-label">
+                  Fatura Yönü
+                </label>
+                <select
+                  id="rule-dir"
+                  className="select"
+                  value={direction}
+                  onChange={(e) => setDirection(e.target.value as InvoiceDirection)}
+                >
+                  <option value="purchase">Alış Faturası</option>
+                  <option value="sale">Satış Faturası</option>
+                </select>
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="rule-exp" className="form-label">
+                  Gider / Gelir Hesabı
+                </label>
+                <AccountSelect
+                  id="rule-exp"
+                  value={expenseAccountCode}
+                  accounts={accounts}
+                  onChange={setExpenseAccountCode}
+                />
+              </div>
+            </div>
+
+            <div className="two-col-grid">
+              <div className="form-field">
+                <label htmlFor="rule-vat" className="form-label">
+                  KDV Hesabı
+                </label>
+                <AccountSelect
+                  id="rule-vat"
+                  value={vatAccountCode}
+                  accounts={accounts}
+                  onChange={setVatAccountCode}
+                />
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="rule-cari" className="form-label">
+                  Cari Hesap
+                </label>
+                <AccountSelect
+                  id="rule-cari"
+                  value={counterpartyAccountCode}
+                  accounts={accounts}
+                  onChange={setCounterpartyAccountCode}
+                />
+              </div>
+            </div>
+
+            {ruleError ? (
+              <div className="banner banner-danger" role="alert">
+                <span>{ruleError}</span>
+              </div>
+            ) : null}
+
+            <div className="row-wrap">
+              <button type="submit" className="btn btn-primary">
+                <PlusIcon size={15} />
+                <span>Kural Ekle</span>
+              </button>
+            </div>
+          </form>
         </section>
       </div>
 
-      <section aria-labelledby="active-rules-heading" className="card stack-sm">
-        <h2 id="active-rules-heading">Kayıtlı Firma Kuralları ({rules.length})</h2>
-        <div
-          className="table-wrapper"
-          tabIndex={0}
-          role="region"
-          aria-labelledby="active-rules-heading"
-        >
-          <table className="data-table data-table-responsive">
-            <caption className="visually-hidden">Aktif firma muhasebe kuralları</caption>
-            <thead>
-              <tr>
-                <th scope="col">Sürüm</th>
-                <th scope="col">Kural Adı</th>
-                <th scope="col">VKN</th>
-                <th scope="col">Yön</th>
-                <th scope="col">Gider/Gelir</th>
-                <th scope="col">KDV</th>
-                <th scope="col">Cari</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rules.map((rule) => (
-                <tr key={rule.id}>
-                  <th scope="row" className="mono">
-                    {rule.version}
-                  </th>
-                  <td data-label="Kural Adı">{rule.name}</td>
-                  <td data-label="VKN" className="mono">
-                    {rule.matchTaxId}
-                  </td>
-                  <td data-label="Yön">{rule.direction === 'purchase' ? 'Alış' : 'Satış'}</td>
-                  <td data-label="Gider/Gelir" className="mono">
-                    {rule.expenseOrRevenueAccount}
-                  </td>
-                  <td data-label="KDV" className="mono">
-                    {rule.vatAccount}
-                  </td>
-                  <td data-label="Cari" className="mono">
-                    {rule.counterpartyAccount}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* Kayıtlı Kurallar */}
+      <section className="card" aria-labelledby="saved-rules-title">
+        <div className="card-section-header">
+          <h2 id="saved-rules-title">Kayıtlı Eşleme Kuralları ({rules.length})</h2>
         </div>
+
+        {rules.length === 0 ? (
+          <div className="empty-state">
+            <strong className="text-sm">Henüz kural tanımlanmadı</strong>
+            <p className="text-xs muted">
+              Sık çalıştığınız tedarikçilerin VKN bilgilerini ekleyerek hesapların otomatik
+              seçilmesini sağlayabilirsiniz.
+            </p>
+          </div>
+        ) : (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Kural Adı</th>
+                  <th scope="col">VKN / TCKN</th>
+                  <th scope="col">Yön</th>
+                  <th scope="col">Gider / Gelir</th>
+                  <th scope="col">KDV</th>
+                  <th scope="col">Cari</th>
+                  <th scope="col" className="text-right">
+                    İşlem
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rules.map((rule) => (
+                  <tr key={rule.id}>
+                    <th scope="row" className="font-medium">
+                      {rule.name}
+                    </th>
+                    <td className="mono text-xs">{rule.taxId}</td>
+                    <td>{rule.direction === 'purchase' ? 'Alış' : 'Satış'}</td>
+                    <td className="mono text-xs">{rule.expenseAccountCode}</td>
+                    <td className="mono text-xs">{rule.vatAccountCode}</td>
+                    <td className="mono text-xs">{rule.counterpartyAccountCode}</td>
+                    <td className="text-right">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon"
+                        aria-label={`${rule.name} kuralını sil`}
+                        onClick={() => deleteRule(rule.id)}
+                      >
+                        <TrashIcon size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

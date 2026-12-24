@@ -5,9 +5,8 @@ import { WorkspaceProvider } from '../lib/workspace-context';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Ledgera — Finansal Belge İşleme ve Muhasebe Otomasyonu',
-  description:
-    'Ledgera çok kiracılı belge işleme, deterministik finansal doğrulama ve insan onaylı yevmiye inceleme platformu',
+  title: 'Ledgera — Muhasebe Otomasyonu',
+  description: 'Fatura yükleme, belge inceleme ve yevmiye kayıt yönetimi',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

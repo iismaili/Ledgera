@@ -4,61 +4,50 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { useWorkspace } from '../../lib/workspace-context';
-import { ConfirmDialog } from './ConfirmDialog';
-import { StatusBadge } from './StatusBadge';
+import {
+  AccountsIcon,
+  BrandMarkIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DashboardIcon,
+  DocumentsIcon,
+  ExportIcon,
+  LedgerIcon,
+  MenuIcon,
+  ReportsIcon,
+  ScanReviewIcon,
+  SettingsIcon,
+} from './Icons';
+import { UploadModal } from './UploadModal';
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Genel Bakış' },
-  { href: '/documents', label: 'Belge Yükleme & Kuyruk' },
-  { href: '/review', label: 'Belge İnceleme & Onay' },
-  { href: '/rules-export', label: 'Kurallar & Dışa Aktarma' },
+  { href: '/', label: 'Genel Bakış', icon: DashboardIcon },
+  { href: '/documents', label: 'Belgeler', icon: DocumentsIcon },
+  { href: '/review', label: 'OCR İnceleme', icon: ScanReviewIcon },
+  { href: '/entries', label: 'Muhasebe Kayıtları', icon: LedgerIcon },
+  { href: '/accounts', label: 'Hesap Planı', icon: AccountsIcon },
+  { href: '/rules-export', label: 'Dışa Aktarma', icon: ExportIcon },
+  { href: '/reports', label: 'Raporlar', icon: ReportsIcon },
+  { href: '/settings', label: 'Ayarlar', icon: SettingsIcon },
 ] as const;
 
-const ROLE_LABELS: Record<string, string> = {
-  tenant_admin: 'Tenant Yöneticisi',
-  approver: 'SMMM / Onaylayıcı',
-  accountant: 'Muhasebe Personeli',
-  uploader: 'Belge Yükleyici',
-  viewer: 'Görüntüleyici',
-};
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'L';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { tenants, activeTenant, activeCompany, hasUnsavedChanges, selectCompany, announcement } =
-    useWorkspace();
+  const { profile } = useWorkspace();
 
-  const [pendingSwitch, setPendingSwitch] = useState<{
-    tenantId: string;
-    companyId: string;
-    companyName: string;
-  } | null>(null);
+  // İnceleme ve Muhasebe Kayıtları ekranlarında referans görseldeki gibi dar menü tercih edilebilir
+  const [userCollapsed, setUserCollapsed] = useState<boolean | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-  const quotaPct = Math.min(
-    100,
-    Math.round((activeCompany.quotaUsed / Math.max(1, activeCompany.quotaLimit)) * 100),
-  );
-  const quotaClass =
-    quotaPct >= 90
-      ? 'quota-meter quota-meter-danger'
-      : quotaPct >= 75
-        ? 'quota-meter quota-meter-warning'
-        : 'quota-meter';
-
-  function handleContextChange(nextCompositeValue: string) {
-    const [tenantId, companyId] = nextCompositeValue.split('::');
-    const tenant = tenants.find((t) => t.id === tenantId);
-    const company = tenant?.companies.find((c) => c.id === companyId);
-    if (!tenant || !company) {
-      return;
-    }
-
-    if (hasUnsavedChanges) {
-      setPendingSwitch({ tenantId: tenant.id, companyId: company.id, companyName: company.name });
-      return;
-    }
-
-    selectCompany(tenant.id, company.id);
-  }
+  const autoCompact = pathname === '/review' || pathname === '/entries';
+  const collapsed = userCollapsed ?? autoCompact;
 
   return (
     <div className="app-shell">
@@ -66,138 +55,108 @@ export function AppShell({ children }: { children: ReactNode }) {
         Ana içeriğe geç
       </a>
 
-      <header className="app-header">
-        <div className="app-header-top">
-          <div className="brand-group">
-            <Link href="/" className="brand-logo">
-              <span className="brand-mark" aria-hidden="true">
-                LG
-              </span>
-              <span>Ledgera</span>
-            </Link>
-            <StatusBadge
-              tone="info"
-              symbol="◆"
-              label={ROLE_LABELS[activeCompany.role] ?? activeCompany.role}
-            />
-          </div>
+      {mobileOpen ? (
+        <div className="mobile-backdrop" aria-hidden="true" onClick={() => setMobileOpen(false)} />
+      ) : null}
 
-          <div className="context-bar">
-            <div className="context-field">
-              <label htmlFor="tenant-company-switcher" className="context-label">
-                Aktif Tenant / Firma (VKN: {activeCompany.taxId})
-              </label>
-              <select
-                id="tenant-company-switcher"
-                className="context-select"
-                value={`${activeTenant.id}::${activeCompany.id}`}
-                onChange={(event) => handleContextChange(event.target.value)}
-              >
-                {tenants.map((tenant) => (
-                  <optgroup key={tenant.id} label={tenant.name}>
-                    {tenant.companies.map((company) => (
-                      <option key={company.id} value={`${tenant.id}::${company.id}`}>
-                        {company.name} — VKN {company.taxId}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
-
-            <div className="quota-widget" aria-label="AI ve OCR aylık kota kullanımı">
-              <div className="quota-header">
-                <span>AI/OCR Kota</span>
-                <span className="mono">
-                  {activeCompany.quotaUsed}/{activeCompany.quotaLimit} (%{quotaPct})
-                </span>
-              </div>
-              <progress
-                className={quotaClass}
-                value={activeCompany.quotaUsed}
-                max={activeCompany.quotaLimit}
-                aria-label={`AI ve OCR kotası yüzde ${quotaPct} kullanıldı`}
-              />
-              <span className="text-xs muted">Yenileme: {activeCompany.quotaResetDate}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="app-nav-wrap">
-          <nav className="app-nav" aria-label="Ana menü">
-            <ul className="nav-list">
-              {NAV_ITEMS.map((item) => {
-                const isActive = pathname === item.href;
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      className={isActive ? 'nav-link nav-link-active' : 'nav-link'}
-                      aria-current={isActive ? 'page' : undefined}
-                    >
-                      {item.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-        </div>
-      </header>
-
-      <main id="main-content" className="app-main" tabIndex={-1}>
-        {children}
-      </main>
-
-      <footer className="app-footer">
-        <div className="app-footer-inner">
-          <span>
-            Ledgera · Veri Yerleşimi: Türkiye (tr-istanbul) · İnsan onayı kapısı zorunludur.
-          </span>
-          <nav aria-label="Durum ve hukuki bağlantılar">
-            <Link href="/help">Yardım &amp; Onboarding</Link>
-            {' · '}
-            <Link href="/status">Sistem Durumu</Link>
-            {' · '}
-            <Link href="/legal">Hukuki &amp; KVKK</Link>
-            {' · '}
-            <Link href="/legal/kvkk-basvuru">İlgili Kişi Başvurusu</Link>
-            {' · '}
-            <Link href="/security-policy">Güvenlik Politikası</Link>
-          </nav>
-        </div>
-      </footer>
-
-      <div className="visually-hidden" aria-live="polite" aria-atomic="true">
-        {announcement?.politeness === 'polite' ? announcement.message : ''}
-      </div>
-      <div className="visually-hidden" role="alert" aria-atomic="true">
-        {announcement?.politeness === 'assertive' ? announcement.message : ''}
-      </div>
-
-      <ConfirmDialog
-        open={pendingSwitch !== null}
-        title="Kaydedilmemiş düzenlemeler var"
-        confirmLabel="Değişiklikleri Bırak ve Firmayı Değiştir"
-        cancelLabel="Mevcut Firmada Kal"
-        confirmTone="danger"
-        onConfirm={() => {
-          if (pendingSwitch) {
-            selectCompany(pendingSwitch.tenantId, pendingSwitch.companyId);
-          }
-          setPendingSwitch(null);
-        }}
-        onCancel={() => setPendingSwitch(null)}
+      <aside
+        className={`sidebar ${collapsed ? 'sidebar-collapsed' : ''} ${mobileOpen ? 'sidebar-mobile-open' : ''}`}
+        aria-label="Ana menü"
       >
-        <p>
-          <strong>{activeCompany.name}</strong> firmasında kaydedilmemiş taslak düzenlemeleriniz
-          bulunuyor.
-        </p>
-        <p>
-          <strong>{pendingSwitch?.companyName}</strong> bağlamına geçerseniz yerel taslak
-          değişiklikleri sıfırlanır ve önceki firmaya ait bellek önbelleği temizlenir.
-        </p>
-      </ConfirmDialog>
+        <div className="sidebar-header">
+          <Link href="/" className="sidebar-brand" onClick={() => setMobileOpen(false)}>
+            <span className="sidebar-brand-icon">
+              <BrandMarkIcon size={20} />
+            </span>
+            {!collapsed ? <span>Ledgera</span> : null}
+          </Link>
+
+          {!collapsed ? (
+            <button
+              type="button"
+              className="sidebar-toggle-btn"
+              aria-label="Menüyü daralt"
+              title="Menüyü daralt"
+              onClick={() => setUserCollapsed(true)}
+            >
+              <ChevronLeftIcon size={15} />
+            </button>
+          ) : null}
+        </div>
+
+        <nav className="sidebar-nav">
+          <ul className="sidebar-nav-list">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive =
+                item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className={isActive ? 'sidebar-link sidebar-link-active' : 'sidebar-link'}
+                    aria-current={isActive ? 'page' : undefined}
+                    title={collapsed ? item.label : undefined}
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <span className="sidebar-link-icon">
+                      <Icon size={18} />
+                    </span>
+                    {!collapsed ? <span>{item.label}</span> : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <div className="sidebar-footer">
+          {collapsed ? (
+            <button
+              type="button"
+              className="sidebar-toggle-btn"
+              aria-label="Menüyü genişlet"
+              title="Menüyü genişlet"
+              onClick={() => setUserCollapsed(false)}
+            >
+              <ChevronRightIcon size={16} />
+            </button>
+          ) : (
+            <Link href="/settings" className="sidebar-profile" onClick={() => setMobileOpen(false)}>
+              <span className="sidebar-avatar" aria-hidden="true">
+                {getInitials(profile.userName || profile.companyName)}
+              </span>
+              <span className="sidebar-profile-copy">
+                <span className="sidebar-profile-company">{profile.companyName || 'Şirketim'}</span>
+                <span className="sidebar-profile-user">{profile.userName || 'Kullanıcı'}</span>
+              </span>
+            </Link>
+          )}
+        </div>
+      </aside>
+
+      <div className="app-content-wrap">
+        <header className="mobile-topbar">
+          <Link href="/" className="sidebar-brand">
+            <BrandMarkIcon size={20} />
+            <span>Ledgera</span>
+          </Link>
+          <button
+            type="button"
+            className="sidebar-toggle-btn"
+            aria-label="Menüyü aç"
+            onClick={() => setMobileOpen((v) => !v)}
+          >
+            <MenuIcon size={20} />
+          </button>
+        </header>
+
+        <main id="main-content" className="app-main" tabIndex={-1}>
+          {children}
+        </main>
+      </div>
+
+      <UploadModal />
     </div>
   );
 }

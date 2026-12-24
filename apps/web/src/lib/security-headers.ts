@@ -10,6 +10,7 @@ export function buildCspHeader(nonce: string, reportUri: string = DEFAULT_CSP_RE
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "connect-src 'self'",
+    "frame-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
