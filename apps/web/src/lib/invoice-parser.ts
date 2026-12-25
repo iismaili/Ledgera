@@ -303,113 +303,15 @@ export function parseUblTrXml(
   };
 }
 
-function decodePdfLiteralStrings(chunk: string): string[] {
-  const pieces: string[] = [];
-  let i = 0;
-  while (i < chunk.length) {
-    if (chunk[i] === '(') {
-      let depth = 1;
-      let buf = '';
-      i += 1;
-      while (i < chunk.length && depth > 0) {
-        const ch = chunk[i];
-        if (ch === '\\' && i + 1 < chunk.length) {
-          const next = chunk[i + 1];
-          if (next === 'n') buf += '\n';
-          else if (next === 'r') buf += '\r';
-          else if (next === 't') buf += '\t';
-          else buf += next;
-          i += 2;
-          continue;
-        }
-        if (ch === '(') depth += 1;
-        else if (ch === ')') depth -= 1;
-        if (depth > 0) buf += ch;
-        i += 1;
-      }
-      if (buf.trim().length > 0) {
-        pieces.push(buf);
-      }
-    } else {
-      i += 1;
-    }
-  }
-  return pieces;
-}
-
-async function tryInflateStream(bytes: Uint8Array): Promise<string> {
-  if (typeof DecompressionStream === 'undefined') {
-    return '';
-  }
-  try {
-    const stream = new DecompressionStream('deflate');
-    const writer = stream.writable.getWriter();
-    const copy = new Uint8Array(bytes.byteLength);
-    copy.set(bytes);
-    void writer.write(copy);
-    void writer.close();
-    const response = new Response(stream.readable);
-    const buffer = await response.arrayBuffer();
-    return new TextDecoder('latin1').decode(buffer);
-  } catch {
-    return '';
-  }
-}
-
-/**
- * Bağımlılıksız, hafif istemci tarafı PDF metin çıkarıcı (metin katmanlı e-Fatura/e-Arşiv PDF'leri için).
- * Taranmış (yalnızca görsel) PDF'lerde boş metin döner; kullanıcı yan önizlemeden doğrudan düzenler.
- */
-export async function extractTextFromPdfBuffer(buffer: ArrayBuffer): Promise<string> {
-  const bytes = new Uint8Array(buffer);
-  const latin = new TextDecoder('latin1').decode(bytes);
-  const extractedChunks: string[] = [];
-
-  // 1. Sıkıştırılmamış BT...ET blokları
-  const btRe = /BT([\s\S]{1,8000}?)ET/g;
-  let m: RegExpExecArray | null = btRe.exec(latin);
-  while (m !== null && extractedChunks.length < 400) {
-    const inner = m[1] ?? '';
-    extractedChunks.push(...decodePdfLiteralStrings(inner));
-    m = btRe.exec(latin);
-  }
-
-  // 2. FlateDecode akışlarını açıp metin ara (en fazla ilk 12 akış — hızlı ve güvenli)
-  let streamIdx = 0;
-  let pos = 0;
-  while (streamIdx < 12) {
-    const start = latin.indexOf('stream', pos);
-    if (start < 0) break;
-    let dataStart = start + 6;
-    if (latin[dataStart] === '\r' && latin[dataStart + 1] === '\n') dataStart += 2;
-    else if (latin[dataStart] === '\n') dataStart += 1;
-    const end = latin.indexOf('endstream', dataStart);
-    if (end < 0) break;
-
-    const headerSlice = latin.slice(Math.max(0, start - 200), start);
-    if (/FlateDecode/i.test(headerSlice) && end - dataStart > 8 && end - dataStart < 250_000) {
-      const inflated = await tryInflateStream(bytes.subarray(dataStart, end));
-      if (inflated) {
-        const innerRe = /BT([\s\S]{1,16000}?)ET/g;
-        let im: RegExpExecArray | null = innerRe.exec(inflated);
-        while (im !== null && extractedChunks.length < 600) {
-          extractedChunks.push(...decodePdfLiteralStrings(im[1] ?? ''));
-          im = innerRe.exec(inflated);
-        }
-      }
-    }
-
-    pos = end + 9;
-    streamIdx += 1;
-  }
-
-  return sanitizeUntrustedText(extractedChunks.join(' ').replace(/\s+/g, ' ').trim(), 12000);
-}
-
 /**
  * PDF metin katmanından temel Türkçe fatura alanlarını sezgisel olarak yakalar.
+ * Kapsamlı OCR metin ayrıştırması sunucu tarafında `ocr-invoice-parser.ts` üzerinden çalışır.
  */
-export function parseInvoiceFieldsFromText(rawText: string, fileName: string): ParsedInvoiceResult {
+export function parseInvoiceFieldsFromText(
+  rawText: string,
+  fileName: string,
+  _ownCompanyTaxId?: string,
+): ParsedInvoiceResult {
   const text = sanitizeUntrustedText(rawText, 12000);
 
   const invoiceNoMatch =
@@ -494,7 +396,7 @@ export function detectFileFormat(file: File): UploadedDocFormat | null {
 }
 
 export function resolveAccountsForDocument(
-  doc: Pick<UploadedDocument, 'direction' | 'supplierTaxId'>,
+  doc: Pick<UploadedDocument, 'direction' | 'supplierTaxId'> & { vatRate?: string },
   rules: readonly VendorRule[],
   profile: WorkspaceProfile,
 ): { expenseAccountCode: string; vatAccountCode: string; counterpartyAccountCode: string } {
@@ -519,9 +421,18 @@ export function resolveAccountsForDocument(
     };
   }
 
+  let purchaseVatAccount = profile.defaultPurchaseVatAccount;
+  if (doc.vatRate === '1') {
+    purchaseVatAccount = '191.01';
+  } else if (doc.vatRate === '10') {
+    purchaseVatAccount = '191.10';
+  } else if (doc.vatRate === '20') {
+    purchaseVatAccount = '191.20';
+  }
+
   return {
     expenseAccountCode: profile.defaultExpenseAccount,
-    vatAccountCode: profile.defaultPurchaseVatAccount,
+    vatAccountCode: purchaseVatAccount,
     counterpartyAccountCode: profile.defaultVendorAccount,
   };
 }

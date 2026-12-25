@@ -14,9 +14,11 @@
     "@ledgera/config": "workspace:*",
     "@ledgera/contracts": "workspace:*",
     "@ledgera/money": "workspace:*",
+    "@tesseract.js-data/tur": "1.0.0",
     "next": "15.5.29",
     "react": "19.0.0",
-    "react-dom": "19.0.0"
+    "react-dom": "19.0.0",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@types/node": "20.17.30",

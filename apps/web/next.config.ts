@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   reactStrictMode: true,
+  serverExternalPackages: ['tesseract.js', '@tesseract.js-data/tur'],
   transpilePackages: ['@ledgera/config', '@ledgera/contracts', '@ledgera/money'],
   webpack(config, { isServer }) {
     if (

@@ -25,6 +25,7 @@ export default function DocumentsPage() {
   const router = useRouter();
   const { documents, uploadFiles, deleteDocument, setUploadModalOpen } = useWorkspace();
   const [dragging, setDragging] = useState(false);
+  const [analyzingDrop, setAnalyzingDrop] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | UploadedDocStatus>('all');
 
@@ -33,9 +34,14 @@ export default function DocumentsPage() {
     setDragging(false);
     const list = event.dataTransfer.files;
     if (!list || list.length === 0) return;
-    const outcome = await uploadFiles(Array.from(list));
-    if (outcome.added.length === 1 && outcome.errors.length === 0) {
-      router.push(`/review?id=${encodeURIComponent(outcome.added[0]!.id)}`);
+    setAnalyzingDrop(true);
+    try {
+      const outcome = await uploadFiles(Array.from(list));
+      if (outcome.added.length === 1 && outcome.errors.length === 0) {
+        router.push(`/review?id=${encodeURIComponent(outcome.added[0]!.id)}`);
+      }
+    } finally {
+      setAnalyzingDrop(false);
     }
   }
 
@@ -89,7 +95,9 @@ export default function DocumentsPage() {
         </div>
         <div className="stack-xs">
           <span className="font-semibold text-sm">
-            Faturalarınızı buraya sürükleyin veya dosya seçin
+            {analyzingDrop
+              ? 'Belge analiz ediliyor (OCR)...'
+              : 'Faturalarınızı buraya sürükleyin veya dosya seçin'}
           </span>
           <span className="text-xs muted">
             UBL-TR XML (e-Fatura / e-Arşiv), PDF, JPG, PNG, WebP · Maks. 20 MB

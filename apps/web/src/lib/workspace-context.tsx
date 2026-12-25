@@ -13,12 +13,12 @@ import {
 import {
   buildJournalLinesFromDocument,
   detectFileFormat,
-  extractTextFromPdfBuffer,
-  parseInvoiceFieldsFromText,
   parseUblTrXml,
   resolveAccountsForDocument,
   todayIsoDate,
+  type ParsedInvoiceResult,
 } from './invoice-parser';
+import { requestDocumentOcr } from './ocr-client';
 import {
   clearAllWorkspaceStorage,
   deleteDocumentFileBlob,
@@ -55,6 +55,7 @@ interface WorkspaceContextValue {
   readonly uploadModalOpen: boolean;
   readonly setUploadModalOpen: (open: boolean) => void;
   readonly uploadFiles: (files: readonly File[]) => Promise<UploadOutcome>;
+  readonly reanalyzeDocument: (docId: string) => Promise<{ ok: boolean; message: string }>;
   readonly updateDocument: (docId: string, patch: Partial<UploadedDocument>) => void;
   readonly deleteDocument: (docId: string) => Promise<void>;
   readonly createJournalFromDocument: (docId: string) => JournalEntry | null;
@@ -79,6 +80,44 @@ interface WorkspaceContextValue {
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+
+function buildDocFieldsFromParsed(
+  parsed: ParsedInvoiceResult | null,
+  fileName: string,
+  rules: readonly VendorRule[],
+  profile: WorkspaceProfile,
+) {
+  const direction = parsed?.direction ?? 'purchase';
+  const supplierTaxId = parsed?.supplierTaxId ?? '';
+  const accs = resolveAccountsForDocument(
+    { direction, supplierTaxId, vatRate: parsed?.lineItems[0]?.vatRate },
+    rules,
+    profile,
+  );
+  return {
+    direction,
+    supplierName: parsed?.supplierName ?? '',
+    supplierTaxId,
+    invoiceNo: parsed?.invoiceNo || fileName.replace(/\.[^.]+$/, ''),
+    invoiceDate: parsed?.invoiceDate ?? todayIsoDate(),
+    currency: parsed?.currency ?? profile.defaultCurrency,
+    lineItems: parsed?.lineItems ?? [
+      {
+        id: 'line-1',
+        description: '',
+        quantity: '1',
+        unitPrice: '0.00',
+        vatRate: '20',
+        lineTotal: '0.00',
+      },
+    ],
+    subtotal: parsed?.subtotal ?? '0.00',
+    vatTotal: parsed?.vatTotal ?? '0.00',
+    grandTotal: parsed?.grandTotal ?? '0.00',
+    ...accs,
+    extractedText: parsed?.extractedText,
+  };
+}
 
 function makeId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -146,14 +185,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           if (format === 'xml') {
             const rawXml = await file.text();
             const parsed = parseUblTrXml(rawXml, current.profile.taxId);
-            const accs = resolveAccountsForDocument(
-              {
-                direction: parsed?.direction ?? 'purchase',
-                supplierTaxId: parsed?.supplierTaxId ?? '',
-              },
-              current.rules,
-              current.profile,
-            );
             const docRecord: UploadedDocument = {
               id,
               fileName: file.name,
@@ -162,117 +193,37 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
               fileSizeBytes: file.size,
               uploadedAt,
               status: 'pending_review',
-              direction: parsed?.direction ?? 'purchase',
               extractionSource: 'xml',
-              supplierName: parsed?.supplierName ?? '',
-              supplierTaxId: parsed?.supplierTaxId ?? '',
-              invoiceNo: parsed?.invoiceNo || file.name.replace(/\.[^.]+$/, ''),
-              invoiceDate: parsed?.invoiceDate ?? todayIsoDate(),
-              currency: parsed?.currency ?? current.profile.defaultCurrency,
-              lineItems: parsed?.lineItems ?? [
-                {
-                  id: 'line-1',
-                  description: 'Fatura Kalemi',
-                  quantity: '1',
-                  unitPrice: '0.00',
-                  vatRate: '20',
-                  lineTotal: '0.00',
-                },
-              ],
-              subtotal: parsed?.subtotal ?? '0.00',
-              vatTotal: parsed?.vatTotal ?? '0.00',
-              grandTotal: parsed?.grandTotal ?? '0.00',
-              ...accs,
+              ...buildDocFieldsFromParsed(parsed, file.name, current.rules, current.profile),
               xmlText: rawXml,
             };
             await saveDocumentFileBlob(id, file);
             added.push(docRecord);
-          } else if (format === 'pdf') {
-            const buffer = await file.arrayBuffer();
-            const extractedText = await extractTextFromPdfBuffer(buffer);
-            const parsed = parseInvoiceFieldsFromText(extractedText, file.name);
-            const accs = resolveAccountsForDocument(
-              { direction: parsed.direction, supplierTaxId: parsed.supplierTaxId },
-              current.rules,
-              current.profile,
-            );
-            const docRecord: UploadedDocument = {
-              id,
-              fileName: file.name,
-              mimeType: 'application/pdf',
-              format: 'pdf',
-              fileSizeBytes: file.size,
-              uploadedAt,
-              status: 'pending_review',
-              direction: parsed.direction,
-              extractionSource: extractedText ? 'pdf_text' : 'manual',
-              supplierName: parsed.supplierName,
-              supplierTaxId: parsed.supplierTaxId,
-              invoiceNo: parsed.invoiceNo,
-              invoiceDate: parsed.invoiceDate,
-              currency: parsed.currency,
-              lineItems: parsed.lineItems,
-              subtotal: parsed.subtotal,
-              vatTotal: parsed.vatTotal,
-              grandTotal: parsed.grandTotal,
-              ...accs,
-              extractedText: parsed.extractedText,
-            };
-            await saveDocumentFileBlob(id, file);
-            added.push(docRecord);
           } else {
-            // Görsel güvenlik ve piksel kontrolü
-            const checkUrl = URL.createObjectURL(file);
-            try {
-              const dims = await new Promise<{ w: number; h: number }>((resolve, reject) => {
-                const img = new Image();
-                img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
-                img.onerror = () => reject(new Error('Görsel dosyası okunamadı.'));
-                img.src = checkUrl;
-              });
-              if (dims.w <= 0 || dims.h <= 0 || dims.w > 12000 || dims.h > 12000) {
-                errors.push(`${file.name}: Görsel çözünürlüğü güvenlik sınırını aşıyor.`);
-                continue;
-              }
-            } finally {
-              URL.revokeObjectURL(checkUrl);
-            }
-
-            const accs = resolveAccountsForDocument(
-              { direction: 'purchase', supplierTaxId: '' },
-              current.rules,
-              current.profile,
-            );
+            const isImage = format === 'image';
+            const ocrOutcome = await requestDocumentOcr(file, file.name, {
+              isImage,
+              rotation: 0,
+              ownCompanyTaxId: current.profile.taxId,
+            });
+            const parsed = ocrOutcome.ok ? ocrOutcome.parsed : null;
             const docRecord: UploadedDocument = {
               id,
               fileName: file.name,
-              mimeType: file.type || 'image/jpeg',
-              format: 'image',
+              mimeType: isImage ? file.type || 'image/jpeg' : 'application/pdf',
+              format,
               fileSizeBytes: file.size,
               uploadedAt,
               status: 'pending_review',
-              direction: 'purchase',
-              extractionSource: 'manual',
-              supplierName: '',
-              supplierTaxId: '',
-              invoiceNo: file.name.replace(/\.[^.]+$/, ''),
-              invoiceDate: todayIsoDate(),
-              currency: current.profile.defaultCurrency,
-              lineItems: [
-                {
-                  id: 'line-1',
-                  description: '',
-                  quantity: '1',
-                  unitPrice: '0.00',
-                  vatRate: '20',
-                  lineTotal: '0.00',
-                },
-              ],
-              subtotal: '0.00',
-              vatTotal: '0.00',
-              grandTotal: '0.00',
-              ...accs,
-              previewRotation: 0,
+              extractionSource: parsed && ocrOutcome.ok ? ocrOutcome.source : 'manual',
+              ...buildDocFieldsFromParsed(parsed, file.name, current.rules, current.profile),
+              ocrConfidence: ocrOutcome.ok ? ocrOutcome.confidence : undefined,
+              ocrWarnings: ocrOutcome.ok
+                ? ocrOutcome.warnings.length > 0
+                  ? ocrOutcome.warnings
+                  : undefined
+                : [ocrOutcome.error],
+              ...(isImage ? { previewRotation: 0 as const } : {}),
             };
             await saveDocumentFileBlob(id, file);
             added.push(docRecord);
@@ -302,6 +253,44 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }));
     },
     [commitState],
+  );
+
+  const reanalyzeDocument = useCallback(
+    async (docId: string): Promise<{ ok: boolean; message: string }> => {
+      const cur = stateRef.current;
+      const doc = cur.documents.find((d) => d.id === docId);
+      if (!doc || doc.format === 'xml') {
+        return { ok: false, message: 'Bu belge yeniden OCR analizine uygun değil.' };
+      }
+      const blob = await loadDocumentFileBlob(docId);
+      if (!blob) {
+        return { ok: false, message: 'Orijinal dosya bulunamadı; belgeyi yeniden yükleyin.' };
+      }
+      const res = await requestDocumentOcr(blob, doc.fileName, {
+        isImage: doc.format === 'image',
+        rotation: doc.previewRotation ?? 0,
+        ownCompanyTaxId: cur.profile.taxId,
+      });
+      if (!res.ok || !res.parsed) {
+        const msg = res.ok ? 'Belgeden okunabilir metin çıkarılamadı.' : res.error;
+        updateDocument(docId, {
+          ocrConfidence: res.ok ? res.confidence : undefined,
+          ocrWarnings: [msg],
+        });
+        return { ok: false, message: msg };
+      }
+      updateDocument(docId, {
+        extractionSource: res.source,
+        ...buildDocFieldsFromParsed(res.parsed, doc.fileName, cur.rules, cur.profile),
+        ocrConfidence: res.confidence,
+        ocrWarnings: res.warnings.length > 0 ? res.warnings : undefined,
+      });
+      return {
+        ok: true,
+        message: `Belge analiz edildi (güven: %${res.confidence}).`,
+      };
+    },
+    [updateDocument],
   );
 
   const deleteDocument = useCallback(
@@ -551,6 +540,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       uploadModalOpen,
       setUploadModalOpen,
       uploadFiles,
+      reanalyzeDocument,
       updateDocument,
       deleteDocument,
       createJournalFromDocument,
@@ -573,6 +563,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       state,
       uploadModalOpen,
       uploadFiles,
+      reanalyzeDocument,
       updateDocument,
       deleteDocument,
       createJournalFromDocument,

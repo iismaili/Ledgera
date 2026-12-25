@@ -4,7 +4,7 @@ export type UploadedDocStatus = 'processing' | 'pending_review' | 'approved' | '
 
 export type InvoiceDirection = 'purchase' | 'sale';
 
-export type ExtractionSource = 'xml' | 'pdf_text' | 'manual';
+export type ExtractionSource = 'xml' | 'pdf_text' | 'ocr' | 'manual';
 
 export interface InvoiceLineItem {
   readonly id: string;
@@ -39,6 +39,8 @@ export interface UploadedDocument {
   readonly counterpartyAccountCode: string;
   readonly xmlText?: string;
   readonly extractedText?: string;
+  readonly ocrConfidence?: number;
+  readonly ocrWarnings?: readonly string[];
   readonly previewRotation?: 0 | 90 | 180 | 270;
   readonly notes?: string;
   readonly journalEntryId?: string;

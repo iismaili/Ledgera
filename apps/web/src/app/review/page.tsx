@@ -15,6 +15,7 @@ import {
   resolveAccountsForDocument,
   safeMoney,
 } from '../../lib/invoice-parser';
+import { sanitizeUntrustedText } from '../../lib/safe-preview';
 import { useWorkspace } from '../../lib/workspace-context';
 import type {
   InvoiceDirection,
@@ -25,6 +26,7 @@ import type {
 const SOURCE_LABELS: Record<UploadedDocument['extractionSource'], string> = {
   xml: 'XML Okundu',
   pdf_text: 'PDF Okundu',
+  ocr: 'OCR Okundu',
   manual: 'İnceleme Hazır',
 };
 
@@ -37,6 +39,7 @@ function ReviewWorkspaceInner() {
     rules,
     profile,
     setUploadModalOpen,
+    reanalyzeDocument,
     updateDocument,
     createJournalFromDocument,
     reopenDocument,
@@ -45,6 +48,7 @@ function ReviewWorkspaceInner() {
 
   const queryId = searchParams.get('id');
   const [selectedId, setSelectedId] = useState<string>('');
+  const [analyzing, setAnalyzing] = useState(false);
   const [notice, setNotice] = useState<{
     tone: 'success' | 'warning' | 'danger';
     text: string;
@@ -166,6 +170,21 @@ function ReviewWorkspaceInner() {
     setNotice({ tone: 'warning', text: 'Belge reddedildi olarak işaretlendi.' });
   }
 
+  async function handleReanalyze() {
+    if (!activeDoc || analyzing) return;
+    setAnalyzing(true);
+    setNotice(null);
+    try {
+      const outcome = await reanalyzeDocument(activeDoc.id);
+      setNotice({
+        tone: outcome.ok ? 'success' : 'warning',
+        text: outcome.message,
+      });
+    } finally {
+      setAnalyzing(false);
+    }
+  }
+
   function handleCreateAccountingEntry() {
     if (!activeDoc) return;
     const grand = safeMoney(activeDoc.grandTotal, activeDoc.currency);
@@ -281,17 +300,32 @@ function ReviewWorkspaceInner() {
 
           <div className="status-pill-header">
             <span
-              className={isApproved ? 'status-dot' : 'status-dot status-dot-warning'}
+              className={
+                isApproved || activeDoc.extractionSource !== 'manual'
+                  ? 'status-dot'
+                  : 'status-dot status-dot-warning'
+              }
               aria-hidden="true"
             />
             <span>
-              {isApproved ? 'Muhasebeleştirildi' : SOURCE_LABELS[activeDoc.extractionSource]}
+              {isApproved
+                ? 'Muhasebeleştirildi'
+                : activeDoc.extractionSource === 'ocr' &&
+                    typeof activeDoc.ocrConfidence === 'number'
+                  ? `${SOURCE_LABELS.ocr} (%${activeDoc.ocrConfidence})`
+                  : SOURCE_LABELS[activeDoc.extractionSource]}
               {' • '}
               <span className="mono">{activeDoc.invoiceNo || activeDoc.fileName}</span>
             </span>
           </div>
         </div>
       </div>
+
+      {activeDoc.ocrWarnings && activeDoc.ocrWarnings.length > 0 && !isApproved ? (
+        <div className="banner banner-warning" role="status">
+          <span>{activeDoc.ocrWarnings.join(' ')}</span>
+        </div>
+      ) : null}
 
       {notice ? (
         <div className={`banner banner-${notice.tone}`} role="status">
@@ -322,16 +356,28 @@ function ReviewWorkspaceInner() {
         <section className="card" aria-label="Çıkarılan Veriler">
           <div className="card-section-header">
             <h2>Çıkarılan Veriler</h2>
-            <select
-              aria-label="Fatura yönü"
-              className="select input-compact input-inline"
-              value={activeDoc.direction}
-              disabled={isApproved}
-              onChange={(e) => handleDirectionChange(e.target.value as InvoiceDirection)}
-            >
-              <option value="purchase">Alış Faturası</option>
-              <option value="sale">Satış Faturası</option>
-            </select>
+            <div className="row-wrap">
+              {!isApproved && activeDoc.format !== 'xml' ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={analyzing}
+                  onClick={() => void handleReanalyze()}
+                >
+                  {analyzing ? 'Analiz ediliyor...' : 'Tekrar Analiz Et'}
+                </button>
+              ) : null}
+              <select
+                aria-label="Fatura yönü"
+                className="select input-compact input-inline"
+                value={activeDoc.direction}
+                disabled={isApproved}
+                onChange={(e) => handleDirectionChange(e.target.value as InvoiceDirection)}
+              >
+                <option value="purchase">Alış Faturası</option>
+                <option value="sale">Satış Faturası</option>
+              </select>
+            </div>
           </div>
 
           <div className="card-pad stack-lg">
@@ -475,7 +521,9 @@ function ReviewWorkspaceInner() {
                           >
                             <option value="0">%0</option>
                             <option value="1">%1</option>
+                            <option value="8">%8</option>
                             <option value="10">%10</option>
+                            <option value="18">%18</option>
                             <option value="20">%20</option>
                           </select>
                         </td>
@@ -592,6 +640,17 @@ function ReviewWorkspaceInner() {
                 </div>
               </div>
             </div>
+
+            {activeDoc.extractedText ? (
+              <details className="stack-xs">
+                <summary className="text-xs muted ocr-raw-summary">
+                  Belgeden okunan ham metni göster
+                </summary>
+                <pre className="xml-code-box">
+                  {sanitizeUntrustedText(activeDoc.extractedText, 8000)}
+                </pre>
+              </details>
+            ) : null}
           </div>
 
           <div className="review-footer-actions">

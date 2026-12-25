@@ -1235,6 +1235,11 @@ dialog.app-dialog::backdrop {
   border-block-start: 1px solid var(--color-border);
 }
 
+.ocr-raw-summary {
+  cursor: pointer;
+  user-select: none;
+}
+
 /* =========================================================
    HAREKET & ERİŞİLEBİLİRLİK
    ========================================================= */

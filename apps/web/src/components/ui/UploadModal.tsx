@@ -106,7 +106,9 @@ export function UploadModal() {
           </div>
           <div className="stack-xs">
             <span className="font-semibold text-sm">
-              {busy ? 'Belge işleniyor...' : 'Fatura veya belge seçin ya da buraya sürükleyin'}
+              {busy
+                ? 'Belge analiz ediliyor (OCR)...'
+                : 'Fatura veya belge seçin ya da buraya sürükleyin'}
             </span>
             <span className="text-xs muted">
               UBL-TR XML (e-Fatura / e-Arşiv), PDF, JPG, PNG veya WebP · Maks. 20 MB
